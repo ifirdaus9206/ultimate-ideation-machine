@@ -1,0 +1,55 @@
+import { NextResponse } from "next/server";
+import { getDiscovery } from "@/lib/discovery-store";
+import {
+  generateSingleMarkdownExport,
+  generateStarterKitZip,
+} from "@/lib/starter-kit";
+import type { IdeaDiscovery } from "@/types/discovery";
+
+async function buildExportResponse(discovery: IdeaDiscovery, format: string) {
+  const slug = discovery.blueprint?.projectSlug || "project-starter-kit";
+
+  if (format === "json") {
+    return new NextResponse(JSON.stringify(discovery, null, 2), {
+      headers: {
+        "Content-Type": "application/json; charset=utf-8",
+        "Content-Disposition": `attachment; filename="${slug}-plan.json"`,
+      },
+    });
+  }
+
+  if (format === "md") {
+    const md = generateSingleMarkdownExport(discovery);
+    return new NextResponse(md, {
+      headers: {
+        "Content-Type": "text/markdown; charset=utf-8",
+        "Content-Disposition": `attachment; filename="${slug}-PLAN.md"`,
+      },
+    });
+  }
+
+  const zipBuf = await generateStarterKitZip(discovery);
+  return new NextResponse(new Uint8Array(zipBuf), {
+    headers: {
+      "Content-Type": "application/zip",
+      "Content-Disposition": `attachment; filename="${slug}-starter-kit.zip"`,
+    },
+  });
+}
+
+export async function GET(req: Request, context: { params: Promise<{ id: string }> }) {
+  const { id } = await context.params;
+  const discovery = await getDiscovery(id);
+  if (!discovery) return NextResponse.json({ error: "Sesi tidak ditemui" }, { status: 404 });
+  const format = new URL(req.url).searchParams.get("format") || "zip";
+  return buildExportResponse(discovery, format);
+}
+
+export async function POST(req: Request, context: { params: Promise<{ id: string }> }) {
+  const { id } = await context.params;
+  const body = await req.json().catch(() => ({}));
+  const discovery: IdeaDiscovery | undefined = body.discovery || (await getDiscovery(id));
+  if (!discovery) return NextResponse.json({ error: "Sesi tidak ditemui" }, { status: 404 });
+  const format = body.format || new URL(req.url).searchParams.get("format") || "zip";
+  return buildExportResponse(discovery, format);
+}

@@ -23,6 +23,7 @@ import {
   FastForward,
 } from "lucide-react";
 import CommandCenterModal from "@/components/CommandCenterModal";
+import IdeaDiscoveryStudio from "@/components/IdeaDiscoveryStudio";
 import ScoreGauge from "@/components/ScoreGauge";
 import StoryboardBuilder from "@/components/StoryboardBuilder";
 import WorkflowComposer from "@/components/WorkflowComposer";
@@ -97,6 +98,7 @@ export default function UimWorkspace({ initialProjects, aiMode }: Props) {
     initialProjects[0]?.id ?? null
   );
   const [activeZone, setActiveZone] = useState<StudioZone>("PLAN");
+  const [viewMode, setViewMode] = useState<"DISCOVERY" | "WORKSPACE">("DISCOVERY");
   const [activeStage, setActiveStage] = useState<PipelineStage>(
     initialProjects[0]?.currentStage ?? "PROBLEM_INTAKE"
   );
@@ -402,15 +404,36 @@ export default function UimWorkspace({ initialProjects, aiMode }: Props) {
           </div>
           <div className="min-w-0">
             <h1 className="font-bold text-sm sm:text-base tracking-tight text-white truncate">
-              Ultimate Ideation Machine <span className="text-indigo-400">v2.0</span>
+              Ultimate Ideation Machine <span className="text-indigo-400">v3.0</span>
             </h1>
             <p className="text-[11px] text-slate-400 hidden sm:block">
-              Susun Pelan Kerja → Pasukan Ejen → Studio Skrin Visual → Blueprint MVP
+              Tajuk Idea → Masalah, Kos &amp; Platform → Peti Mesej AI → Starter Kit ZIP Neutral
             </p>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-end">
+          <div className="flex rounded-lg bg-slate-900 border border-slate-700 p-0.5">
+            <button
+              type="button"
+              onClick={() => setViewMode("DISCOVERY")}
+              className={`text-xs px-2.5 py-1 rounded-md font-semibold cursor-pointer transition ${
+                viewMode === "DISCOVERY" ? "bg-indigo-600 text-white" : "text-slate-400 hover:text-white"
+              }`}
+            >
+              ✨ Idea Discovery
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("WORKSPACE")}
+              className={`text-xs px-2.5 py-1 rounded-md font-semibold cursor-pointer transition ${
+                viewMode === "WORKSPACE" ? "bg-indigo-600 text-white" : "text-slate-400 hover:text-white"
+              }`}
+            >
+              Studio Projek (Zon 1–4)
+            </button>
+          </div>
+
           <span
             className={`text-[11px] px-2.5 py-1 rounded-full border ${
               aiMode === "GEMINI_API"
@@ -431,6 +454,7 @@ export default function UimWorkspace({ initialProjects, aiMode }: Props) {
 
           <button
             onClick={() => {
+              setViewMode("WORKSPACE");
               setShowNewModal(true);
               setMobileMenuOpen(false);
             }}
@@ -463,6 +487,7 @@ export default function UimWorkspace({ initialProjects, aiMode }: Props) {
                     key={p.id}
                     onClick={() => {
                       setActiveProjectId(p.id);
+                      setViewMode("WORKSPACE");
                       setShowNewModal(false);
                       setMobileMenuOpen(false);
                     }}
@@ -505,7 +530,17 @@ export default function UimWorkspace({ initialProjects, aiMode }: Props) {
             </div>
           )}
 
-          {showNewModal || !activeProject ? (
+          {viewMode === "DISCOVERY" ? (
+            <IdeaDiscoveryStudio
+              onConvertedToProject={(proj) => {
+                updateProjectInState(proj);
+                setActiveProjectId(proj.id);
+                setActiveZone("PLAN");
+                setShowNewModal(false);
+                setViewMode("WORKSPACE");
+              }}
+            />
+          ) : showNewModal || !activeProject ? (
             <div className="max-w-3xl mx-auto bg-gradient-to-b from-[#111930] to-[#0c1222] border border-slate-800 rounded-2xl p-5 sm:p-7 shadow-2xl">
               <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-300 bg-indigo-500/15 border border-indigo-500/30 px-2.5 py-0.5 rounded-full mb-2">
                 <Sparkles className="w-3.5 h-3.5" />
