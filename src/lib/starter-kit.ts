@@ -1,6 +1,18 @@
 import JSZip from "jszip";
 import type { IdeaDiscovery, ProjectBlueprint } from "@/types/discovery";
 
+function asArr<T = string>(val: unknown): T[] {
+  if (Array.isArray(val)) return val as T[];
+  if (typeof val === "string" && val.trim()) return [val as T];
+  return [];
+}
+
+function asStr(val: unknown, fallback = ""): string {
+  if (typeof val === "string") return val;
+  if (val === null || val === undefined) return fallback;
+  return typeof val === "object" ? JSON.stringify(val) : String(val);
+}
+
 export function getStarterPrompt(discovery: IdeaDiscovery): string {
   const isEn = discovery.market.exportLanguage === "EN";
   if (isEn) {
@@ -103,13 +115,13 @@ ${(an?.risks || []).map((r) => `- **[${r.level}] ${r.title}:** ${r.mitigation}`)
 
 > ${isEn ? "Execute in order. Mark [x] only after acceptance criteria pass." : "Laksanakan mengikut urutan. Tandakan [x] hanya selepas kriteria lulus dipenuhi."}
 
-${(bp?.tasks || [])
+${asArr<ProjectBlueprint["tasks"][number]>(bp?.tasks)
   .map(
-    (t) => `## [ ] ${t.id}: ${t.title} (${t.phase})
-- **Files:** ${t.files.map((f) => `\`${f}\``).join(", ")}
+    (t) => `## [ ] ${asStr(t.id, "T-XX")}: ${asStr(t.title)} (${asStr(t.phase)})
+- **Files:** ${asArr<string>(t.files).map((f) => `\`${f}\``).join(", ")}
 - **Steps:**
-${t.steps.map((s) => `  1. ${s}`).join("\n")}
-- **Acceptance Criteria:** ${t.acceptanceCriteria}
+${asArr<string>(t.steps).map((s) => `  1. ${asStr(s)}`).join("\n")}
+- **Acceptance Criteria:** ${asStr(t.acceptanceCriteria)}
 `
   )
   .join("\n")}
@@ -131,9 +143,13 @@ description: Build this project systematically from AGENTS.md, PLAN.md, docs/02-
 `;
 
   // 6. .env.example
-  files[".env.example"] = (bp?.deployPlan.envVars || ["DATABASE_URL", "NEXT_PUBLIC_APP_URL"])
-    .map((v) => `${v}=`)
-    .join("\n") + "\n";
+  files[".env.example"] =
+    (asArr<string>(bp?.deployPlan?.envVars).length
+      ? asArr<string>(bp?.deployPlan?.envVars)
+      : ["DATABASE_URL", "NEXT_PUBLIC_APP_URL"]
+    )
+      .map((v) => `${asStr(v)}=`)
+      .join("\n") + "\n";
 
   // 7. docs/01-problems.md
   files["docs/01-problems.md"] = `# Prioritized User Problems — ${discovery.ideaTitle}
@@ -156,30 +172,30 @@ ${selectedProblems
 ## Screen → Route → File Mapping
 | Screen | Route | File Path | Data Used | Access Roles | Layout Notes |
 | --- | --- | --- | --- | --- | --- |
-${(bp?.sitemap || [])
+${asArr<ProjectBlueprint["sitemap"][number]>(bp?.sitemap)
   .map(
     (s) =>
-      `| ${s.screenName} | \`${s.route}\` | \`${s.filePath}\` | ${s.dataUsed.join(", ")} | ${s.accessRoles.join(", ")} | ${s.layoutNotes} |`
+      `| ${asStr(s.screenName)} | \`${asStr(s.route)}\` | \`${asStr(s.filePath)}\` | ${asArr<string>(s.dataUsed).join(", ")} | ${asArr<string>(s.accessRoles).join(", ")} | ${asStr(s.layoutNotes)} |`
   )
   .join("\n")}
 
 ## Dashboard Layout Specification
-- **Navigation Style:** ${bp?.dashboardLayout.navigationStyle || "Responsive Sidebar + Mobile Bottom Nav"}
+- **Navigation Style:** ${asStr(bp?.dashboardLayout?.navigationStyle, "Responsive Sidebar + Mobile Bottom Nav")}
 
 | Widget | Location | Component File | Purpose |
 | --- | --- | --- | --- |
-${(bp?.dashboardLayout.widgets || [])
-  .map((w) => `| ${w.name} | ${w.location} | \`${w.componentFile}\` | ${w.purpose} |`)
+${asArr<ProjectBlueprint["dashboardLayout"]["widgets"][number]>(bp?.dashboardLayout?.widgets)
+  .map((w) => `| ${asStr(w.name)} | ${asStr(w.location)} | \`${asStr(w.componentFile)}\` | ${asStr(w.purpose)} |`)
   .join("\n")}
 `;
 
   // 9. docs/03-screens.md
   files["docs/03-screens.md"] = `# Screen Storyboard & Components
 
-${(bp?.screens || [])
+${asArr<ProjectBlueprint["screens"][number]>(bp?.screens)
   .map(
-    (sc, idx) => `## ${idx + 1}. ${sc.name} (\`${sc.route}\`)
-${sc.blocks.map((b) => `- ${b}`).join("\n")}
+    (sc, idx) => `## ${idx + 1}. ${asStr(sc.name)} (\`${asStr(sc.route)}\`)
+${asArr<string>(sc.blocks).map((b) => `- ${asStr(b)}`).join("\n")}
 `
   )
   .join("\n")}
@@ -188,15 +204,15 @@ ${sc.blocks.map((b) => `- ${b}`).join("\n")}
   // 10. docs/04-data-model.md
   files["docs/04-data-model.md"] = `# Data Model & Sample Records
 
-${(bp?.dataModel || [])
+${asArr<ProjectBlueprint["dataModel"][number]>(bp?.dataModel)
   .map(
-    (m) => `## Table: \`${m.table}\`
-- **Relations:** ${m.relations}
+    (m) => `## Table: \`${asStr(m.table)}\`
+- **Relations:** ${asStr(m.relations)}
 - **Fields:**
-${m.fields.map((f) => `  - ${f}`).join("\n")}
+${asArr<string>(m.fields).map((f) => `  - ${asStr(f)}`).join("\n")}
 - **Sample Seed Record:**
 \`\`\`json
-${m.sampleRecord}
+${asStr(m.sampleRecord, "{}")}
 \`\`\`
 `
   )
@@ -208,23 +224,23 @@ ${m.sampleRecord}
 
 | Method | Path | Roles | Input | Output |
 | --- | --- | --- | --- | --- |
-${(bp?.apiContracts || [])
-  .map((a) => `| \`${a.method}\` | \`${a.path}\` | ${a.roles.join(", ")} | ${a.input} | ${a.output} |`)
+${asArr<ProjectBlueprint["apiContracts"][number]>(bp?.apiContracts)
+  .map((a) => `| \`${asStr(a.method, "GET")}\` | \`${asStr(a.path)}\` | ${asArr<string>(a.roles).join(", ")} | ${asStr(a.input)} | ${asStr(a.output)} |`)
   .join("\n")}
 
 ## Roles & Permissions
-${(bp?.rolesAndPermissions || [])
-  .map((r) => `### ${r.role}\n${r.permissions.map((p) => `- ${p}`).join("\n")}`)
+${asArr<ProjectBlueprint["rolesAndPermissions"][number]>(bp?.rolesAndPermissions)
+  .map((r) => `### ${asStr(r.role)}\n${asArr<string>(r.permissions).map((p) => `- ${asStr(p)}`).join("\n")}`)
   .join("\n\n")}
 `;
 
   // 12. docs/06-design.md
   files["docs/06-design.md"] = `# Design Tokens & UI Guidelines
 
-- **Primary Color:** ${bp?.designTokens.primaryColor || "#4f46e5"}
-- **Surface Color:** ${bp?.designTokens.surfaceColor || "#090d16"}
-- **Font Family:** ${bp?.designTokens.fontFamily || "Inter / System UI"}
-- **Spacing Scale:** ${bp?.designTokens.spacingScale || "4px base"}
+- **Primary Color:** ${asStr(bp?.designTokens?.primaryColor, "#4f46e5")}
+- **Surface Color:** ${asStr(bp?.designTokens?.surfaceColor, "#090d16")}
+- **Font Family:** ${asStr(bp?.designTokens?.fontFamily, "Inter / System UI")}
+- **Spacing Scale:** ${asStr(bp?.designTokens?.spacingScale, "4px base")}
 - **Responsiveness:** Must support mobile portrait (375px) and desktop (>= 1024px) cleanly with zero horizontal overflow.
 `;
 
@@ -232,32 +248,34 @@ ${(bp?.rolesAndPermissions || [])
   files["docs/07-testing.md"] = `# Testing & Verification Plan
 
 ## Unit Tests
-${(bp?.testPlan.unitTests || []).map((t) => `- ${t}`).join("\n")}
+${asArr<string>(bp?.testPlan?.unitTests).map((t) => `- ${asStr(t)}`).join("\n")}
 
 ## End-to-End Flows
-${(bp?.testPlan.e2eFlows || []).map((t) => `- ${t}`).join("\n")}
+${asArr<string>(bp?.testPlan?.e2eFlows).map((t) => `- ${asStr(t)}`).join("\n")}
 
 ## Edge Cases
-${(bp?.testPlan.edgeCases || []).map((t) => `- ${t}`).join("\n")}
+${asArr<string>(bp?.testPlan?.edgeCases).map((t) => `- ${asStr(t)}`).join("\n")}
 `;
 
   // 14. docs/08-deploy.md
   files["docs/08-deploy.md"] = `# Deployment & Launch Plan
 
-- **Hosting Target:** ${bp?.deployPlan.hosting || "Vercel + PostgreSQL"}
-- **Required Environment Variables:** ${(bp?.deployPlan.envVars || []).map((v) => `\`${v}\``).join(", ")}
+- **Hosting Target:** ${asStr(bp?.deployPlan?.hosting, "Vercel + PostgreSQL")}
+- **Required Environment Variables:** ${asArr<string>(bp?.deployPlan?.envVars).map((v) => `\`${asStr(v)}\``).join(", ")}
 
 ## Pre-Launch Checklist
-${(bp?.deployPlan.launchChecklist || []).map((c) => `- [ ] ${c}`).join("\n")}
+${asArr<string>(bp?.deployPlan?.launchChecklist).map((c) => `- [ ] ${asStr(c)}`).join("\n")}
 `;
 
   // 15. Optional scaffold stub files matching sitemap routes
-  for (const route of bp?.sitemap || []) {
-    const stubPath = `scaffold/${route.filePath.replace(/^\/+/, "")}`;
-    files[stubPath] = `// Route: ${route.route} (${route.screenName})
-// Access: ${route.accessRoles.join(", ")}
-// Data: ${route.dataUsed.join(", ")}
-// Layout: ${route.layoutNotes}
+  for (const route of asArr<ProjectBlueprint["sitemap"][number]>(bp?.sitemap)) {
+    const cleanFile = asStr(route.filePath).replace(/^\/+/, "");
+    if (!cleanFile) continue;
+    const stubPath = `scaffold/${cleanFile}`;
+    files[stubPath] = `// Route: ${asStr(route.route)} (${asStr(route.screenName)})
+// Access: ${asArr<string>(route.accessRoles).join(", ")}
+// Data: ${asArr<string>(route.dataUsed).join(", ")}
+// Layout: ${asStr(route.layoutNotes)}
 export default function Page() {
   return null; // Implement according to PLAN.md & TASKS.md
 }
