@@ -537,10 +537,10 @@ export default function UimWorkspace({ initialProjects, aiMode }: Props) {
               externalSeedTitle={discoverySeedTitle}
               onConsumeExternalSeed={() => setDiscoverySeedTitle(null)}
               onActiveDiscoveryChange={(d) => setActiveDiscoveryTitle(d?.ideaTitle)}
-              onConvertedToProject={(proj) => {
+              onConvertedToProject={(proj, targetZone) => {
                 updateProjectInState(proj);
                 setActiveProjectId(proj.id);
-                setActiveZone("PLAN");
+                setActiveZone(targetZone || "PLAN");
                 setShowNewModal(false);
                 setViewMode("WORKSPACE");
               }}

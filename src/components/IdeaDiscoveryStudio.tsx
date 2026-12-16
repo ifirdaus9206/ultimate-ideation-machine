@@ -22,7 +22,9 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
+import DashboardVisualPreview from "@/components/DashboardVisualPreview";
 import DiscoveryChatPanel from "@/components/DiscoveryChatPanel";
+import type { AntiSlopPresetId } from "@/lib/anti-slop-design";
 import {
   evaluateReadiness,
   getDefaultHourlyRate,
@@ -52,7 +54,10 @@ function safeArr<T>(v: unknown): T[] {
 }
 
 interface Props {
-  onConvertedToProject: (project: UimProject) => void;
+  onConvertedToProject: (
+    project: UimProject,
+    targetZone?: "PLAN" | "EXECUTE" | "STORYBOARD" | "REPORT"
+  ) => void;
   externalSeedTitle?: string | null;
   onConsumeExternalSeed?: () => void;
   onActiveDiscoveryChange?: (discovery: IdeaDiscovery | null) => void;
@@ -78,6 +83,7 @@ export default function IdeaDiscoveryStudio({
   const [error, setError] = useState<string | null>(null);
   const [chatContext, setChatContext] = useState<string | null>(null);
   const [copiedPrompt, setCopiedPrompt] = useState(false);
+  const [designPresetId, setDesignPresetId] = useState<AntiSlopPresetId>("WARM_TERRACOTTA");
 
   // Step 1 form
   const [ideaTitle, setIdeaTitle] = useState("");
@@ -299,7 +305,7 @@ export default function IdeaDiscoveryStudio({
       const res = await fetch(`/api/discovery/${active.id}/export`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ discovery: active, format }),
+        body: JSON.stringify({ discovery: active, format, designPresetId }),
       });
       if (!res.ok) throw new Error("Gagal memuat turun fail");
       const blob = await res.blob();
@@ -324,7 +330,9 @@ export default function IdeaDiscoveryStudio({
     }
   }
 
-  async function handleConvertToProject() {
+  async function handleConvertToProject(
+    targetZone: "PLAN" | "EXECUTE" | "STORYBOARD" | "REPORT" = "PLAN"
+  ) {
     if (!active) return;
     setBusy("CONVERT");
     try {
@@ -336,7 +344,7 @@ export default function IdeaDiscoveryStudio({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Gagal menukar ke projek");
       persistLocal(data.discovery);
-      onConvertedToProject(data.project);
+      onConvertedToProject(data.project, targetZone);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Ralat menukar ke projek");
     } finally {
@@ -1193,12 +1201,21 @@ export default function IdeaDiscoveryStudio({
                   </button>
                   <button
                     type="button"
-                    onClick={handleConvertToProject}
+                    onClick={() => handleConvertToProject("PLAN")}
                     disabled={busy !== null}
                     className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white cursor-pointer"
                   >
                     <Rocket className="w-3.5 h-3.5" />
-                    Jadikan Projek (Zon 1–4)
+                    Hantar Ke Studio (Susun Pelan)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleConvertToProject("STORYBOARD")}
+                    disabled={busy !== null}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-500 text-xs font-semibold text-white cursor-pointer"
+                  >
+                    <Layers className="w-3.5 h-3.5" />
+                    Hantar Ke Skrin Visual
                   </button>
                 </div>
               </div>
@@ -1245,6 +1262,13 @@ export default function IdeaDiscoveryStudio({
               </div>
             </div>
           )}
+
+          {/* Live Visual Dashboard Mockup + Workflow Flow + Anti-AI-Slop DESIGN.md */}
+          <DashboardVisualPreview
+            discovery={active}
+            designPresetId={designPresetId}
+            onSelectPreset={setDesignPresetId}
+          />
 
           {/* Sitemap & Dashboard Location Map */}
           {active.blueprint && (

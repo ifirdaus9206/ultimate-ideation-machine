@@ -1,4 +1,8 @@
 import JSZip from "jszip";
+import {
+  buildDesignMdContent,
+  type AntiSlopPresetId,
+} from "@/lib/anti-slop-design";
 import { getStarterPrompt } from "@/lib/discovery-scoring";
 import type { IdeaDiscovery, ProjectBlueprint } from "@/types/discovery";
 
@@ -16,7 +20,10 @@ function asStr(val: unknown, fallback = ""): string {
   return typeof val === "object" ? JSON.stringify(val) : String(val);
 }
 
-function buildFilesMap(discovery: IdeaDiscovery): Record<string, string> {
+function buildFilesMap(
+  discovery: IdeaDiscovery,
+  designPresetId?: AntiSlopPresetId
+): Record<string, string> {
   const bp: ProjectBlueprint | undefined = discovery.blueprint;
   const an = discovery.analysis;
   const isEn = discovery.market.exportLanguage === "EN";
@@ -25,6 +32,9 @@ function buildFilesMap(discovery: IdeaDiscovery): Record<string, string> {
 
   const files: Record<string, string> = {};
 
+  // 0. DESIGN.md (Anti-AI-Slop Human-Crafted Design Contract)
+  files["DESIGN.md"] = buildDesignMdContent(discovery.ideaTitle, designPresetId);
+
   // 1. AGENTS.md (100% neutral — zero mention of UIM)
   files["AGENTS.md"] = `# Agent Build Instructions — ${discovery.ideaTitle}
 
@@ -32,11 +42,13 @@ function buildFilesMap(discovery: IdeaDiscovery): Record<string, string> {
 ${an?.executiveSummary || `Build ${discovery.ideaTitle} for ${discovery.targetUsersHint || "target users"} on ${platform}.`}
 
 ## Source of Truth
-1. Read \`PLAN.md\` for product goals, scope, cost guardrails, and tech stack.
-2. Read \`docs/02-sitemap.md\` for the exact screen routes, file paths, and dashboard layout.
-3. Follow \`TASKS.md\` strictly in numerical order (\`T-01\` → final task).
+1. Read \`DESIGN.md\` FIRST before writing any UI code (strict Anti-AI-Slop visual contract).
+2. Read \`PLAN.md\` for product goals, scope, cost guardrails, and tech stack.
+3. Read \`docs/02-sitemap.md\` for the exact screen routes, file paths, and dashboard layout.
+4. Follow \`TASKS.md\` strictly in numerical order (\`T-01\` → final task).
 
 ## Non-Negotiable Rules
+- Follow \`DESIGN.md\` strictly: use the specified fonts, 60-30-10 color tokens, and avoid generic purple gradients or cookie-cutter 3-card layouts.
 - Build ONLY Must-Have features first; defer Phase 2 items until core tasks pass.
 - Validate all API inputs with strict schemas (e.g. Zod).
 - Never hardcode API keys or secrets; use \`.env.local\` and keep \`.env.example\` updated.
@@ -280,11 +292,14 @@ export default function Page() {
   return files;
 }
 
-export async function generateStarterKitZip(discovery: IdeaDiscovery): Promise<Buffer> {
+export async function generateStarterKitZip(
+  discovery: IdeaDiscovery,
+  designPresetId?: AntiSlopPresetId
+): Promise<Buffer> {
   const slug = discovery.blueprint?.projectSlug || "project-starter-kit";
   const zip = new JSZip();
   const root = zip.folder(slug);
-  const files = buildFilesMap(discovery);
+  const files = buildFilesMap(discovery, designPresetId);
 
   for (const [relPath, content] of Object.entries(files)) {
     root?.file(relPath, content);
@@ -293,9 +308,14 @@ export async function generateStarterKitZip(discovery: IdeaDiscovery): Promise<B
   return zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" });
 }
 
-export function generateSingleMarkdownExport(discovery: IdeaDiscovery): string {
-  const files = buildFilesMap(discovery);
+export function generateSingleMarkdownExport(
+  discovery: IdeaDiscovery,
+  designPresetId?: AntiSlopPresetId
+): string {
+  const files = buildFilesMap(discovery, designPresetId);
   return [
+    files["DESIGN.md"],
+    "---",
     files["PLAN.md"],
     "---",
     files["docs/01-problems.md"],

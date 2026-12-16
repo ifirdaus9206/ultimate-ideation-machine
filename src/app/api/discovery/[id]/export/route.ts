@@ -4,9 +4,14 @@ import {
   generateSingleMarkdownExport,
   generateStarterKitZip,
 } from "@/lib/starter-kit";
+import type { AntiSlopPresetId } from "@/lib/anti-slop-design";
 import type { IdeaDiscovery } from "@/types/discovery";
 
-async function buildExportResponse(discovery: IdeaDiscovery, format: string) {
+async function buildExportResponse(
+  discovery: IdeaDiscovery,
+  format: string,
+  designPresetId?: AntiSlopPresetId
+) {
   const slug = discovery.blueprint?.projectSlug || "project-starter-kit";
 
   if (format === "json") {
@@ -19,7 +24,7 @@ async function buildExportResponse(discovery: IdeaDiscovery, format: string) {
   }
 
   if (format === "md") {
-    const md = generateSingleMarkdownExport(discovery);
+    const md = generateSingleMarkdownExport(discovery, designPresetId);
     return new NextResponse(md, {
       headers: {
         "Content-Type": "text/markdown; charset=utf-8",
@@ -28,7 +33,7 @@ async function buildExportResponse(discovery: IdeaDiscovery, format: string) {
     });
   }
 
-  const zipBuf = await generateStarterKitZip(discovery);
+  const zipBuf = await generateStarterKitZip(discovery, designPresetId);
   return new NextResponse(new Uint8Array(zipBuf), {
     headers: {
       "Content-Type": "application/zip",
@@ -51,5 +56,6 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
   const discovery: IdeaDiscovery | undefined = body.discovery || (await getDiscovery(id));
   if (!discovery) return NextResponse.json({ error: "Sesi tidak ditemui" }, { status: 404 });
   const format = body.format || new URL(req.url).searchParams.get("format") || "zip";
-  return buildExportResponse(discovery, format);
+  const designPresetId = body.designPresetId as AntiSlopPresetId | undefined;
+  return buildExportResponse(discovery, format, designPresetId);
 }
