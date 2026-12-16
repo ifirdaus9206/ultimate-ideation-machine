@@ -282,12 +282,79 @@ export interface AgentRunLog {
   createdAt: string;
 }
 
+export interface WorkflowStepConfig {
+  stage: PipelineStage;
+  enabled: boolean;
+  requireApproval: boolean;
+  assignedRole: string;
+  customNotes?: string;
+}
+
+export interface WorkflowPlan {
+  status: "DRAFT" | "DISPATCHED";
+  executionMode: "STEP_BY_STEP" | "AUTO_WITH_GATES";
+  steps: WorkflowStepConfig[];
+  dispatchedAt?: string;
+}
+
+export type ScreenBlockType =
+  | "HERO_SPLASH"
+  | "AUTH_FORM"
+  | "SEARCH_BAR"
+  | "PROMO_BANNER"
+  | "CATEGORY_CHIPS"
+  | "CARD_GRID"
+  | "DETAIL_VIEW"
+  | "ORDER_CART"
+  | "MAP_TRACKER"
+  | "STATS_METRICS"
+  | "PROFILE_MENU"
+  | "CTA_BUTTON";
+
+export interface ScreenBlock {
+  id: string;
+  type: ScreenBlockType;
+  label: string;
+  detail?: string;
+}
+
+export type ScreenTemplateType =
+  | "SPLASH"
+  | "AUTH"
+  | "HOME"
+  | "CATALOG"
+  | "DETAIL"
+  | "CHECKOUT"
+  | "TRACKING"
+  | "PROFILE"
+  | "CUSTOM";
+
+export interface StoryboardScreen {
+  id: string;
+  title: string;
+  subtitle: string;
+  template: ScreenTemplateType;
+  blocks: ScreenBlock[];
+}
+
+export type BrandThemeColor = "orange" | "indigo" | "emerald" | "sky" | "rose";
+
+export interface ProjectStoryboard {
+  brandName: string;
+  brandColor: BrandThemeColor;
+  deviceMode: "MOBILE" | "WEB";
+  screens: StoryboardScreen[];
+  updatedAt: string;
+}
+
 export interface UimProject {
   id: string;
   title: string;
   currentStage: PipelineStage;
   completedStages: PipelineStage[];
   selectedIdeaId?: string;
+  workflowPlan?: WorkflowPlan;
+  storyboard?: ProjectStoryboard;
   intake?: ProblemIntake;
   marketEvidence: MarketEvidenceItem[];
   ideas: IdeaItem[];
@@ -303,4 +370,31 @@ export interface UimProject {
   agentRuns: AgentRunLog[];
   createdAt: string;
   updatedAt: string;
+}
+
+export const DEFAULT_ROLE_BY_STAGE: Record<PipelineStage, string> = {
+  PROBLEM_INTAKE: "Product Strategist",
+  MARKET_RESEARCH: "Market Researcher",
+  IDEA_GENERATOR: "Creative Ideator",
+  IDEA_EVALUATOR: "Skeptical Evaluator",
+  SOLUTION_ARCHITECT: "Solution Architect",
+  MVP_GENERATOR: "Full-Stack Builder",
+  TESTING_AGENT: "QA & Security Agent",
+  BUSINESS_VALIDATION: "Growth Validator",
+  DEPLOYMENT_PLANNER: "DevOps Planner",
+  PERFORMANCE_REVIEW: "Analytics Reviewer",
+  IMPROVEMENT_LOOP: "Governance Controller",
+};
+
+export function createDefaultWorkflowPlan(): WorkflowPlan {
+  return {
+    status: "DRAFT",
+    executionMode: "AUTO_WITH_GATES",
+    steps: PIPELINE_STAGES.map((stage) => ({
+      stage,
+      enabled: true,
+      requireApproval: Boolean(STAGE_META[stage].requiresGate),
+      assignedRole: DEFAULT_ROLE_BY_STAGE[stage],
+    })),
+  };
 }

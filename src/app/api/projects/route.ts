@@ -2,7 +2,11 @@ import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { runStageAgent } from "@/agents/engine";
 import { listProjects, saveProject } from "@/lib/store";
-import { ProblemIntakeInputSchema, type UimProject } from "@/types/uim";
+import {
+  createDefaultWorkflowPlan,
+  ProblemIntakeInputSchema,
+  type UimProject,
+} from "@/types/uim";
 
 export async function GET() {
   const projects = await listProjects();
@@ -30,6 +34,7 @@ export async function POST(req: Request) {
       title: data.title,
       currentStage: "PROBLEM_INTAKE",
       completedStages: [],
+      workflowPlan: createDefaultWorkflowPlan(),
       intake: {
         problemStatement: data.problemStatement,
         coreProblem: data.problemStatement,

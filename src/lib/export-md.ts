@@ -111,6 +111,19 @@ export function exportProjectToMarkdown(project: UimProject): string {
     lines.push("");
   }
 
+  if (project.storyboard && project.storyboard.screens.length > 0) {
+    lines.push("## Studio Skrin Visual (Website / App Storyboard)");
+    lines.push(
+      `- **Jenama:** ${project.storyboard.brandName} | **Mod:** ${project.storyboard.deviceMode} | **Tema:** ${project.storyboard.brandColor}`
+    );
+    project.storyboard.screens.forEach((sc, idx) => {
+      lines.push(`### Skrin ${idx + 1}: ${sc.title} (${sc.template})`);
+      lines.push(`- ${sc.subtitle}`);
+      sc.blocks.forEach((b) => lines.push(`  - [${b.type}] ${b.label}${b.detail ? ` — ${b.detail}` : ""}`));
+    });
+    lines.push("");
+  }
+
   if (project.improvements.length > 0) {
     lines.push("## Gelung Pembelajaran Terkawal (Improvement Loop)");
     for (const imp of project.improvements) {

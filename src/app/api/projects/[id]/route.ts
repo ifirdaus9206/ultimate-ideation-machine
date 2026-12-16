@@ -44,6 +44,17 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
     });
   }
 
+  if (body.workflowPlan) {
+    project.workflowPlan = body.workflowPlan;
+  }
+
+  if (body.storyboard) {
+    project.storyboard = {
+      ...body.storyboard,
+      updatedAt: new Date().toISOString(),
+    };
+  }
+
   const saved = await saveProject(project);
   return NextResponse.json({ project: saved });
 }
