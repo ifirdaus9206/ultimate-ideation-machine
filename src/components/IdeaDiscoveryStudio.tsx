@@ -23,8 +23,11 @@ import {
   Upload,
 } from "lucide-react";
 import DiscoveryChatPanel from "@/components/DiscoveryChatPanel";
-import { evaluateReadiness, getDefaultHourlyRate } from "@/lib/discovery-scoring";
-import { getStarterPrompt } from "@/lib/starter-kit";
+import {
+  evaluateReadiness,
+  getDefaultHourlyRate,
+  getStarterPrompt,
+} from "@/lib/discovery-scoring";
 import type {
   DeveloperRateType,
   ExportLanguage,
@@ -38,8 +41,21 @@ import type { UimProject } from "@/types/uim";
 
 const LS_KEY = "uim_v3_discovery_history";
 
+function safeText(v: unknown): string {
+  if (typeof v === "string") return v;
+  if (v === null || v === undefined) return "";
+  return typeof v === "object" ? JSON.stringify(v) : String(v);
+}
+
+function safeArr<T>(v: unknown): T[] {
+  return Array.isArray(v) ? (v as T[]) : [];
+}
+
 interface Props {
   onConvertedToProject: (project: UimProject) => void;
+  externalSeedTitle?: string | null;
+  onConsumeExternalSeed?: () => void;
+  onActiveDiscoveryChange?: (discovery: IdeaDiscovery | null) => void;
 }
 
 const QUICK_IDEAS = [
@@ -49,7 +65,12 @@ const QUICK_IDEAS = [
   "Platform penghantaran makanan segera tempatan",
 ];
 
-export default function IdeaDiscoveryStudio({ onConvertedToProject }: Props) {
+export default function IdeaDiscoveryStudio({
+  onConvertedToProject,
+  externalSeedTitle,
+  onConsumeExternalSeed,
+  onActiveDiscoveryChange,
+}: Props) {
   const [history, setHistory] = useState<IdeaDiscovery[]>([]);
   const [active, setActive] = useState<IdeaDiscovery | null>(null);
   const [step, setStep] = useState<1 | 2 | 3 | 4 | 5>(1);
@@ -72,6 +93,19 @@ export default function IdeaDiscoveryStudio({ onConvertedToProject }: Props) {
   const [newProbSev, setNewProbSev] = useState<SeverityLevel>("HIGH");
   const [newMustFeature, setNewMustFeature] = useState("");
   const [newExclFeature, setNewExclFeature] = useState("");
+
+  useEffect(() => {
+    onActiveDiscoveryChange?.(active);
+  }, [active, onActiveDiscoveryChange]);
+
+  useEffect(() => {
+    if (externalSeedTitle && externalSeedTitle.trim()) {
+      setIdeaTitle(externalSeedTitle.trim());
+      setActive(null);
+      setStep(1);
+      onConsumeExternalSeed?.();
+    }
+  }, [externalSeedTitle, onConsumeExternalSeed]);
 
   // Load persisted history from localStorage (Choice A: persists on Vercel!)
   useEffect(() => {
@@ -1049,19 +1083,19 @@ export default function IdeaDiscoveryStudio({ onConvertedToProject }: Props) {
                 <div className="p-4 rounded-xl bg-slate-900/70 border border-slate-800 space-y-1.5">
                   <div className="font-bold text-emerald-400">Ciri Wajib (MVP)</div>
                   <ul className="list-disc list-inside text-slate-200 space-y-1">
-                    {active.analysis.features.must.map((f, i) => <li key={i}>{f}</li>)}
+                    {safeArr<unknown>(active.analysis.features?.must).map((f, i) => <li key={i}>{safeText(f)}</li>)}
                   </ul>
                 </div>
                 <div className="p-4 rounded-xl bg-slate-900/70 border border-slate-800 space-y-1.5">
                   <div className="font-bold text-sky-400">Bagus Ada (Should)</div>
                   <ul className="list-disc list-inside text-slate-300 space-y-1">
-                    {active.analysis.features.should.map((f, i) => <li key={i}>{f}</li>)}
+                    {safeArr<unknown>(active.analysis.features?.should).map((f, i) => <li key={i}>{safeText(f)}</li>)}
                   </ul>
                 </div>
                 <div className="p-4 rounded-xl bg-slate-900/70 border border-slate-800 space-y-1.5">
                   <div className="font-bold text-slate-400">Fasa 2 (Later)</div>
                   <ul className="list-disc list-inside text-slate-400 space-y-1">
-                    {active.analysis.features.later.map((f, i) => <li key={i}>{f}</li>)}
+                    {safeArr<unknown>(active.analysis.features?.later).map((f, i) => <li key={i}>{safeText(f)}</li>)}
                   </ul>
                 </div>
               </div>
@@ -1069,21 +1103,21 @@ export default function IdeaDiscoveryStudio({ onConvertedToProject }: Props) {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
                 <div className="p-4 rounded-xl bg-slate-900/70 border border-slate-800 space-y-2">
                   <div className="font-bold text-indigo-300">Pelan Mingguan &amp; Model Harga</div>
-                  {active.analysis.weeklyPlan.map((w, i) => (
+                  {safeArr<{ week?: unknown; focus?: unknown; deliverable?: unknown }>(active.analysis.weeklyPlan).map((w, i) => (
                     <div key={i} className="text-slate-300">
-                      <strong>{w.week}:</strong> {w.focus} → <span className="text-slate-400">{w.deliverable}</span>
+                      <strong>{safeText(w.week)}:</strong> {safeText(w.focus)} → <span className="text-slate-400">{safeText(w.deliverable)}</span>
                     </div>
                   ))}
                   <div className="pt-2 text-emerald-300">
-                    <strong>Harga Dicadangkan:</strong> {active.analysis.pricingModel}
+                    <strong>Harga Dicadangkan:</strong> {safeText(active.analysis.pricingModel)}
                   </div>
                 </div>
                 <div className="p-4 rounded-xl bg-slate-900/70 border border-slate-800 space-y-2">
                   <div className="font-bold text-amber-300">Risiko &amp; Mitigasi</div>
-                  {active.analysis.risks.map((r, i) => (
+                  {safeArr<{ level?: unknown; title?: unknown; mitigation?: unknown }>(active.analysis.risks).map((r, i) => (
                     <div key={i} className="text-slate-300">
-                      <span className="font-bold text-rose-300">[{r.level}]</span> {r.title} —{" "}
-                      <span className="text-slate-400">{r.mitigation}</span>
+                      <span className="font-bold text-rose-300">[{safeText(r.level)}]</span> {safeText(r.title)} —{" "}
+                      <span className="text-slate-400">{safeText(r.mitigation)}</span>
                     </div>
                   ))}
                 </div>
@@ -1221,14 +1255,14 @@ export default function IdeaDiscoveryStudio({ onConvertedToProject }: Props) {
                   Peta Lokasi Skrin → Laluan → Fail
                 </div>
                 <div className="space-y-2">
-                  {active.blueprint.sitemap.map((r) => (
-                    <div key={r.route} className="p-3 rounded-xl bg-slate-900/70 border border-slate-800 text-xs space-y-1">
+                  {safeArr<{ screenName?: unknown; route?: unknown; filePath?: unknown; layoutNotes?: unknown }>(active.blueprint.sitemap).map((r, idx) => (
+                    <div key={`${safeText(r.route)}-${idx}`} className="p-3 rounded-xl bg-slate-900/70 border border-slate-800 text-xs space-y-1">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-bold text-white">{r.screenName}</span>
-                        <span className="font-mono text-emerald-300">{r.route}</span>
+                        <span className="font-bold text-white">{safeText(r.screenName)}</span>
+                        <span className="font-mono text-emerald-300">{safeText(r.route)}</span>
                       </div>
-                      <div className="font-mono text-[11px] text-sky-300">{r.filePath}</div>
-                      <div className="text-[11px] text-slate-400">{r.layoutNotes}</div>
+                      <div className="font-mono text-[11px] text-sky-300">{safeText(r.filePath)}</div>
+                      <div className="text-[11px] text-slate-400">{safeText(r.layoutNotes)}</div>
                     </div>
                   ))}
                 </div>
@@ -1240,22 +1274,22 @@ export default function IdeaDiscoveryStudio({ onConvertedToProject }: Props) {
                   Susun Atur Dashboard &amp; Tugasan Ejen (TASKS.md)
                 </div>
                 <div className="text-xs text-sky-300 bg-sky-500/10 border border-sky-500/30 rounded-lg p-2.5">
-                  <strong>Navigasi:</strong> {active.blueprint.dashboardLayout.navigationStyle}
+                  <strong>Navigasi:</strong> {safeText(active.blueprint.dashboardLayout?.navigationStyle)}
                 </div>
                 <div className="space-y-1.5">
-                  {active.blueprint.dashboardLayout.widgets.map((w, i) => (
+                  {safeArr<{ name?: unknown; location?: unknown; componentFile?: unknown; purpose?: unknown }>(active.blueprint.dashboardLayout?.widgets).map((w, i) => (
                     <div key={i} className="p-2.5 rounded-lg bg-slate-900/70 border border-slate-800 text-xs">
-                      <div className="font-bold text-white">{w.name} <span className="text-slate-400 font-normal">({w.location})</span></div>
-                      <div className="font-mono text-[10px] text-indigo-300">{w.componentFile}</div>
-                      <div className="text-[11px] text-slate-400">{w.purpose}</div>
+                      <div className="font-bold text-white">{safeText(w.name)} <span className="text-slate-400 font-normal">({safeText(w.location)})</span></div>
+                      <div className="font-mono text-[10px] text-indigo-300">{safeText(w.componentFile)}</div>
+                      <div className="text-[11px] text-slate-400">{safeText(w.purpose)}</div>
                     </div>
                   ))}
                 </div>
                 <div className="pt-2 border-t border-slate-800 space-y-1.5">
-                  <div className="text-xs font-bold text-amber-300">Tugasan Ejen ({active.blueprint.tasks.length} tugasan)</div>
-                  {active.blueprint.tasks.map((t) => (
-                    <div key={t.id} className="text-xs text-slate-300">
-                      <span className="font-mono font-bold text-emerald-300">{t.id}</span>: {t.title}
+                  <div className="text-xs font-bold text-amber-300">Tugasan Ejen ({safeArr(active.blueprint.tasks).length} tugasan)</div>
+                  {safeArr<{ id?: unknown; title?: unknown }>(active.blueprint.tasks).map((t, i) => (
+                    <div key={i} className="text-xs text-slate-300">
+                      <span className="font-mono font-bold text-emerald-300">{safeText(t.id)}</span>: {safeText(t.title)}
                     </div>
                   ))}
                 </div>

@@ -99,6 +99,8 @@ export default function UimWorkspace({ initialProjects, aiMode }: Props) {
   );
   const [activeZone, setActiveZone] = useState<StudioZone>("PLAN");
   const [viewMode, setViewMode] = useState<"DISCOVERY" | "WORKSPACE">("DISCOVERY");
+  const [activeDiscoveryTitle, setActiveDiscoveryTitle] = useState<string | undefined>(undefined);
+  const [discoverySeedTitle, setDiscoverySeedTitle] = useState<string | null>(null);
   const [activeStage, setActiveStage] = useState<PipelineStage>(
     initialProjects[0]?.currentStage ?? "PROBLEM_INTAKE"
   );
@@ -532,6 +534,9 @@ export default function UimWorkspace({ initialProjects, aiMode }: Props) {
 
           {viewMode === "DISCOVERY" ? (
             <IdeaDiscoveryStudio
+              externalSeedTitle={discoverySeedTitle}
+              onConsumeExternalSeed={() => setDiscoverySeedTitle(null)}
+              onActiveDiscoveryChange={(d) => setActiveDiscoveryTitle(d?.ideaTitle)}
               onConvertedToProject={(proj) => {
                 updateProjectInState(proj);
                 setActiveProjectId(proj.id);
@@ -1300,6 +1305,18 @@ export default function UimWorkspace({ initialProjects, aiMode }: Props) {
         isOpen={commandCenterOpen}
         onClose={() => setCommandCenterOpen(false)}
         activeProjectTitle={activeProject?.title}
+        activeDiscoveryTitle={activeDiscoveryTitle}
+        onSendToDiscovery={(title) => {
+          setDiscoverySeedTitle(title);
+          setViewMode("DISCOVERY");
+        }}
+        onCreateProjectFromCommand={(proj) => {
+          updateProjectInState(proj);
+          setActiveProjectId(proj.id);
+          setActiveZone("PLAN");
+          setShowNewModal(false);
+          setViewMode("WORKSPACE");
+        }}
       />
     </div>
   );

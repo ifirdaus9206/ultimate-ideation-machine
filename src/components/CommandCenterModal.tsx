@@ -11,24 +11,35 @@ import {
   X,
   Check,
   Wand2,
+  Rocket,
+  Sparkles,
+  Link2,
 } from "lucide-react";
 import type {
   BuiltInCommand,
   CommandExecutionResult,
 } from "@/lib/commands";
 import type { CustomSkill } from "@/lib/skills-store";
+import type { UimProject } from "@/types/uim";
 
 interface Props {
   isOpen: boolean;
   onClose: () => void;
   activeProjectTitle?: string;
+  activeDiscoveryTitle?: string;
+  onSendToDiscovery?: (ideaTitle: string) => void;
+  onCreateProjectFromCommand?: (project: UimProject) => void;
 }
 
 export default function CommandCenterModal({
   isOpen,
   onClose,
   activeProjectTitle,
+  activeDiscoveryTitle,
+  onSendToDiscovery,
+  onCreateProjectFromCommand,
 }: Props) {
+  const [creatingProj, setCreatingProj] = useState(false);
   const [builtIn, setBuiltIn] = useState<BuiltInCommand[]>([]);
   const [templates, setTemplates] = useState<{ label: string; prompt: string }[]>([]);
   const [customSkills, setCustomSkills] = useState<CustomSkill[]>([]);
@@ -134,6 +145,44 @@ export default function CommandCenterModal({
     setTimeout(() => setCopiedPrompt(null), 1500);
   }
 
+  async function handlePromoteToProject() {
+    if (!result || creatingProj) return;
+    setError(null);
+    setCreatingProj(true);
+    try {
+      const cleanTitle =
+        prompt.replace(/\/[a-zA-Z0-9_-]+/g, "").trim().slice(0, 70) ||
+        activeDiscoveryTitle ||
+        "Projek Dari Command Center";
+      const problemDesc = `${result.summary} ${result.sections
+        .slice(0, 2)
+        .map((s) => `${s.heading}: ${s.items.slice(0, 2).join("; ")}`)
+        .join(" | ")}`;
+
+      const res = await fetch("/api/projects", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: cleanTitle,
+          problemStatement: problemDesc.slice(0, 400),
+          targetUsers: "Pengguna sasaran projek",
+          budgetAmount: 6000,
+          budgetCurrency: "MYR",
+          timelineWeeks: 6,
+          desiredOutcome: result.summary.slice(0, 200),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Gagal mencipta projek");
+      onCreateProjectFromCommand?.(data.project);
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Ralat mencipta projek");
+    } finally {
+      setCreatingProj(false);
+    }
+  }
+
   return (
     <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
       <div className="w-full max-w-4xl max-h-[92vh] bg-[#0f172a] border border-slate-700 rounded-t-2xl sm:rounded-2xl shadow-2xl flex flex-col overflow-hidden">
@@ -148,7 +197,10 @@ export default function CommandCenterModal({
                 Pusat Arahan &amp; Skill Dispatcher (`/plan`, `/grill-me`, `/teamwork`)
               </h2>
               <p className="text-[11px] text-slate-400 truncate">
-                Aktifkan skill &amp; slash commands secara automatik atau simpan aliran kerja tersuai
+                Terhubung terus dengan:{" "}
+                <span className="text-emerald-300 font-medium">
+                  {activeDiscoveryTitle || activeProjectTitle || "Sedia Cipta Projek / Discovery Baharu"}
+                </span>
               </p>
             </div>
           </div>
@@ -302,18 +354,47 @@ export default function CommandCenterModal({
                     ))}
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800">
-                    <div className="text-xs text-slate-400 truncate">
-                      <strong>Cadangan Seterusnya:</strong>{" "}
-                      <span className="font-mono text-slate-300">{result.recommendedNextCommand}</span>
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-800">
+                    <div className="inline-flex items-center gap-1.5 text-[11px] text-emerald-300 font-semibold">
+                      <Link2 className="w-3.5 h-3.5" />
+                      Sambungkan Hasil Ini Terus Ke Projek:
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => setPrompt(result.recommendedNextCommand)}
-                      className="text-xs px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-indigo-300 cursor-pointer"
-                    >
-                      Guna Arahan Ini
-                    </button>
+                    <div className="flex flex-wrap gap-2">
+                      {onSendToDiscovery && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const cleanTitle =
+                              prompt.replace(/\/[a-zA-Z0-9_-]+/g, "").trim().slice(0, 80) ||
+                              result.summary.slice(0, 80);
+                            onSendToDiscovery(cleanTitle);
+                            onClose();
+                          }}
+                          className="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/40 text-emerald-200 font-semibold cursor-pointer"
+                        >
+                          <Sparkles className="w-3.5 h-3.5" />
+                          Hantar Ke Idea Discovery
+                        </button>
+                      )}
+                      {onCreateProjectFromCommand && (
+                        <button
+                          type="button"
+                          disabled={creatingProj}
+                          onClick={handlePromoteToProject}
+                          className="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white font-semibold cursor-pointer"
+                        >
+                          <Rocket className="w-3.5 h-3.5" />
+                          {creatingProj ? "Mencipta Projek..." : "Cipta Projek (Zon 1–4)"}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setPrompt(result.recommendedNextCommand)}
+                        className="text-xs px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-indigo-300 cursor-pointer"
+                      >
+                        Guna Cadangan Seterusnya
+                      </button>
+                    </div>
                   </div>
                 </div>
               )}

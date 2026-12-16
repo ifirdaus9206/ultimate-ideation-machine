@@ -283,3 +283,11 @@ export function evaluateReadiness(d: IdeaDiscovery): ReadinessReport {
     items,
   };
 }
+
+export function getStarterPrompt(discovery: IdeaDiscovery): string {
+  const isEn = discovery.market?.exportLanguage === "EN";
+  if (isEn) {
+    return `Read AGENTS.md, PLAN.md, and docs/02-sitemap.md first. Then build the "${discovery.ideaTitle}" project step by step following TASKS.md starting from T-01. Verify each task against its acceptance criteria and mark it [x] before moving to the next task.`;
+  }
+  return `Baca AGENTS.md, PLAN.md, dan docs/02-sitemap.md terlebih dahulu. Kemudian bina projek "${discovery.ideaTitle}" langkah demi langkah mengikut TASKS.md bermula dari T-01. Sahkan setiap tugasan lulus kriteria penerimaan dan tandakan [x] sebelum beralih ke tugasan seterusnya.`;
+}
