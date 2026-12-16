@@ -15,7 +15,9 @@ import {
   RefreshCw,
   Menu,
   X,
+  Terminal,
 } from "lucide-react";
+import CommandCenterModal from "@/components/CommandCenterModal";
 import { CRITERIA_LABELS } from "@/lib/scoring";
 import {
   PIPELINE_STAGES,
@@ -73,6 +75,7 @@ export default function UimWorkspace({ initialProjects, aiMode }: Props) {
   );
   const [showNewModal, setShowNewModal] = useState(initialProjects.length === 0);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [commandCenterOpen, setCommandCenterOpen] = useState(false);
   const [loadingStage, setLoadingStage] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -285,6 +288,14 @@ export default function UimWorkspace({ initialProjects, aiMode }: Props) {
               <span className="hidden xs:inline">Eksport</span> MD
             </a>
           )}
+
+          <button
+            onClick={() => setCommandCenterOpen(true)}
+            className="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-200 transition cursor-pointer"
+          >
+            <Terminal className="w-3.5 h-3.5" />
+            <span>/Command &amp; Skill</span>
+          </button>
 
           <button
             onClick={() => {
@@ -1106,6 +1117,12 @@ export default function UimWorkspace({ initialProjects, aiMode }: Props) {
           )}
         </main>
       </div>
+
+      <CommandCenterModal
+        isOpen={commandCenterOpen}
+        onClose={() => setCommandCenterOpen(false)}
+        activeProjectTitle={activeProject?.title}
+      />
     </div>
   );
 }
