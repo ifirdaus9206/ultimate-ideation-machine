@@ -44,13 +44,15 @@ async function callGeminiJson<T>(prompt: string): Promise<T | null> {
 
 export async function runDiscoveryAgent(input: {
   ideaTitle: string;
+  userIdeaNotes?: string;
+  userRequestedPages?: string[];
   targetUsersHint?: string;
   market: MarketConfig;
   rate: RateConfig;
   maxBudget: number | null;
 }): Promise<IdeaDiscovery> {
   const now = new Date().toISOString();
-  const { ideaTitle, targetUsersHint, market, rate, maxBudget } = input;
+  const { ideaTitle, userIdeaNotes, userRequestedPages, targetUsersHint, market, rate, maxBudget } = input;
   const langLabel = market.exportLanguage === "EN" ? "English" : "Bahasa Melayu";
 
   const aiProblems = await callGeminiJson<{
@@ -64,9 +66,12 @@ export async function runDiscoveryAgent(input: {
       confidence: "TINGGI" | "SEDERHANA" | "ANDAIAN";
     }[];
   }>(
-    `Anda ialah Pakar Penemuan Produk. Pengguna hanya memberikan tajuk idea: "${ideaTitle}".
-Pasaran: ${market.region} (${market.currency}). Sasaran pengguna (jika ada): ${targetUsersHint || "Teka sasaran paling tepat"}.
-Hasilkan tepat 7 masalah sebenar berkaitan idea ini yang merangkumi pelbagai tahap (sekurang-kurangnya 2 tahap TINGGI >=70, 3 tahap SEDERHANA 40-69, dan 2 tahap RENDAH <40).
+    `Anda ialah Pakar Penemuan Produk. PATUHI IDEA PENGGUNA SECARA KETAT — JANGAN reka idea produk lain.
+Tajuk Idea Pengguna: "${ideaTitle}".
+Cadangan / Penerangan Idea Pengguna Sendiri: "${userIdeaNotes || "Gunakan tajuk idea pengguna secara tepat"}".
+Halaman / Fungsi Diminta Pengguna: ${JSON.stringify(userRequestedPages || [])}.
+Pasaran: ${market.region} (${market.currency}). Sasaran pengguna: ${targetUsersHint || "Teka sasaran paling tepat bagi idea pengguna ini"}.
+Hasilkan tepat 7 masalah sebenar yang BERKAITAN LANGSUNG dengan cadangan idea pengguna ini (sekurang-kurangnya 2 tahap TINGGI >=70, 3 tahap SEDERHANA 40-69, dan 2 tahap RENDAH <40).
 Gunakan ${langLabel}.
 Pulangkan HANYA JSON sah:
 {
@@ -208,6 +213,9 @@ Pulangkan HANYA JSON sah:
   return {
     id: did("disc"),
     ideaTitle,
+    userIdeaNotes,
+    userRequestedPages,
+    strictUserIdeaMode: true,
     targetUsersHint,
     market,
     rate,
@@ -389,13 +397,16 @@ export async function runBlueprintAgent(
   const compPrefix = isNative ? "components" : "src/components";
 
   const aiBp = await callGeminiJson<ProjectBlueprint>(
-    `Anda ialah Principal Software Architect. Bina Pelan Projek Lengkap (ProjectBlueprint) yang sedia diberikan kepada ejen AI pembangun untuk terus membina projek "${discovery.ideaTitle}" tanpa perlu bertanya atau mencari maklumat lagi.
+    `Anda ialah Principal Software Architect. BINA BETUL-BETUL DARIPADA CADANGAN IDEA PENGGUNA — JANGAN tukar atau reka konsep lain.
+Projek Pengguna: "${discovery.ideaTitle}".
+Cadangan Idea Pengguna: "${discovery.userIdeaNotes || discovery.ideaTitle}".
+Halaman/Ciri Diminta Pengguna: ${JSON.stringify(discovery.userRequestedPages || [])}.
 Timbunan: ${discovery.customization.stackTemplate}. Prefix laluan fail: ${prefix}.
 Ciri Wajib: ${JSON.stringify(discovery.analysis?.features.must || [])}
 Masalah Fokus: ${JSON.stringify(discovery.problems.filter((p) => p.selected).map((p) => p.title))}
 
 WAJIB sertakan:
-1. sitemap (>= 5 skrin, WAJIB ada Dashboard di /dashboard, Login, Senarai/Rekod utama, Butiran, Tetapan) dengan laluan, filePath, dataUsed, accessRoles, layoutNotes.
+1. sitemap (>= 5 skrin, WAJIB masukkan halaman yang diminta pengguna + Dashboard di /dashboard, Login, Rekod utama, Butiran, Tetapan) dengan laluan, filePath, dataUsed, accessRoles, layoutNotes.
 2. dashboardLayout dengan navigationStyle dan >= 4 widgets (name, location, componentFile, purpose).
 3. screens, dataModel (>= 3 jadual + sampleRecord), apiContracts (>= 4 endpoint), rolesAndPermissions, designTokens, tasks (>= 6 tugasan bernombor T-01..T-06 dengan files, steps, acceptanceCriteria), testPlan, deployPlan.
 

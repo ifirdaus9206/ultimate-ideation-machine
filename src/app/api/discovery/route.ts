@@ -6,6 +6,8 @@ import { listDiscoveries, saveDiscovery } from "@/lib/discovery-store";
 
 const StartDiscoverySchema = z.object({
   ideaTitle: z.string().min(3, "Sila masukkan tajuk projek atau idea (min 3 aksara)"),
+  userIdeaNotes: z.string().optional(),
+  userRequestedPages: z.array(z.string()).optional(),
   targetUsersHint: z.string().optional(),
   region: z.enum(["MALAYSIA", "GLOBAL"]).default("MALAYSIA"),
   exportLanguage: z.enum(["BM", "EN"]).optional(),
@@ -39,6 +41,8 @@ export async function POST(req: Request) {
 
     const discovery = await runDiscoveryAgent({
       ideaTitle: d.ideaTitle,
+      userIdeaNotes: d.userIdeaNotes?.trim() || undefined,
+      userRequestedPages: d.userRequestedPages?.filter(Boolean),
       targetUsersHint: d.targetUsersHint?.trim() || undefined,
       market: { region: d.region, currency, exportLanguage },
       rate: { type: d.rateType, hourlyRate },

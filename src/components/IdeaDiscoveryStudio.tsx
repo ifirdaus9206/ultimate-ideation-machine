@@ -22,8 +22,9 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
-import DashboardVisualPreview from "@/components/DashboardVisualPreview";
 import DiscoveryChatPanel from "@/components/DiscoveryChatPanel";
+import InteractivePrototypeStudio from "@/components/InteractivePrototypeStudio";
+import MasterBigMap from "@/components/MasterBigMap";
 import type { AntiSlopPresetId } from "@/lib/anti-slop-design";
 import {
   evaluateReadiness,
@@ -87,6 +88,8 @@ export default function IdeaDiscoveryStudio({
 
   // Step 1 form
   const [ideaTitle, setIdeaTitle] = useState("");
+  const [userIdeaNotes, setUserIdeaNotes] = useState("");
+  const [userPagesInput, setUserPagesInput] = useState("");
   const [targetUsersHint, setTargetUsersHint] = useState("");
   const [region, setRegion] = useState<MarketRegion>("MALAYSIA");
   const [exportLanguage, setExportLanguage] = useState<ExportLanguage>("BM");
@@ -165,6 +168,11 @@ export default function IdeaDiscoveryStudio({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ideaTitle: ideaTitle.trim(),
+          userIdeaNotes: userIdeaNotes.trim() || undefined,
+          userRequestedPages: userPagesInput
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean),
           targetUsersHint: targetUsersHint.trim() || undefined,
           region,
           exportLanguage,
@@ -492,6 +500,31 @@ export default function IdeaDiscoveryStudio({
                   </button>
                 ))}
               </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-emerald-300 mb-1">
+                Cadangan Idea &amp; Aliran Anda Sendiri (AI Bina Ikut Idea Anda — Bukan Reka Lain)
+              </label>
+              <textarea
+                rows={3}
+                value={userIdeaNotes}
+                onChange={(e) => setUserIdeaNotes(e.target.value)}
+                placeholder="Terangkan konsep, ciri utama, atau pengalaman pengguna yang anda mahu dalam website/app ini..."
+                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:outline-none focus:border-emerald-500"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-300 mb-1">
+                Halaman Yang Anda Mahu Dalam Prototaip (asingkan dengan koma — pilihan)
+              </label>
+              <input
+                value={userPagesInput}
+                onChange={(e) => setUserPagesInput(e.target.value)}
+                placeholder="cth: Utama, Log Masuk, Dashboard, Tempahan, Sejarah, Tetapan"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white"
+              />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -1263,12 +1296,21 @@ export default function IdeaDiscoveryStudio({
             </div>
           )}
 
-          {/* Live Visual Dashboard Mockup + Workflow Flow + Anti-AI-Slop DESIGN.md */}
-          <DashboardVisualPreview
+          {/* Live Clickable Interactive Prototype (Built from User's Own Idea) */}
+          <InteractivePrototypeStudio
             discovery={active}
             designPresetId={designPresetId}
             onSelectPreset={setDesignPresetId}
+            onUpdateSitemap={async (nextSitemap) => {
+              if (!active.blueprint) return;
+              await patchActive({
+                blueprint: { ...active.blueprint, sitemap: nextSitemap },
+              });
+            }}
           />
+
+          {/* Master Big Map for Further Development Handoff */}
+          <MasterBigMap discovery={active} />
 
           {/* Sitemap & Dashboard Location Map */}
           {active.blueprint && (

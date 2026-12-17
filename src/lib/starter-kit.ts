@@ -274,6 +274,34 @@ ${asArr<string>(bp?.testPlan?.edgeCases).map((t) => `- ${asStr(t)}`).join("\n")}
 ${asArr<string>(bp?.deployPlan?.launchChecklist).map((c) => `- [ ] ${asStr(c)}`).join("\n")}
 `;
 
+  // 14.5 docs/09-master-big-map.md (Master Architecture & Prototype Handoff Big Map)
+  const sitemapList = asArr<ProjectBlueprint["sitemap"][number]>(bp?.sitemap);
+  const apiList = asArr<ProjectBlueprint["apiContracts"][number]>(bp?.apiContracts);
+  const tableList = asArr<ProjectBlueprint["dataModel"][number]>(bp?.dataModel);
+
+  files["docs/09-master-big-map.md"] = `# Master Big Map — Prototype to Development Handoff (${discovery.ideaTitle})
+
+> **Source of Truth:** Built strictly from the project owner's idea and validated clickable prototype.
+${discovery.userIdeaNotes ? `\n## Owner's Original Idea Specification\n${discovery.userIdeaNotes}\n` : ""}
+## System Architecture & User Flow Map (Mermaid)
+\`\`\`mermaid
+flowchart LR
+${sitemapList.map((s, i) => `  S${i}["${asStr(s.screenName)}\\n(${asStr(s.route)})"]`).join("\n")}
+${sitemapList.slice(0, -1).map((_, i) => `  S${i} --> S${i + 1}`).join("\n")}
+${apiList.map((a, i) => `  A${i}["${asStr(a.method)} ${asStr(a.path)}"]`).join("\n")}
+${tableList.map((t, i) => `  D${i}[("${asStr(t.table)}")]`).join("\n")}
+${sitemapList.length > 0 ? apiList.map((_, i) => `  S${Math.min(2, sitemapList.length - 1)} --> A${i}`).join("\n") : ""}
+${apiList.length > 0 ? tableList.map((_, i) => `  A${i % apiList.length} --> D${i}`).join("\n") : ""}
+\`\`\`
+
+## Prototype Handoff Summary
+- **Total Screens Validated:** ${sitemapList.length}
+- **Dashboard Widgets:** ${asArr(bp?.dashboardLayout?.widgets).length}
+- **API Endpoints:** ${apiList.length}
+- **Database Tables:** ${tableList.length}
+- **Development Tasks:** ${asArr(bp?.tasks).length}
+`;
+
   // 15. Optional scaffold stub files matching sitemap routes
   for (const route of asArr<ProjectBlueprint["sitemap"][number]>(bp?.sitemap)) {
     const cleanFile = asStr(route.filePath).replace(/^\/+/, "");
@@ -325,6 +353,8 @@ export function generateSingleMarkdownExport(
     files["docs/04-data-model.md"],
     "---",
     files["docs/05-api.md"],
+    "---",
+    files["docs/09-master-big-map.md"],
     "---",
     files["TASKS.md"],
   ].join("\n\n");

@@ -34,6 +34,10 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
     discovery.problems = body.problems;
   }
 
+  if (body.blueprint) {
+    discovery.blueprint = { ...discovery.blueprint, ...body.blueprint };
+  }
+
   if (body.addUserProblem && typeof body.addUserProblem.title === "string") {
     const sev = (body.addUserProblem.severity as SeverityLevel) || "HIGH";
     const baseScore = sev === "HIGH" ? 82 : sev === "MEDIUM" ? 56 : 30;

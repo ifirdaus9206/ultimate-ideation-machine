@@ -228,6 +228,9 @@ export interface PlanVersionSnapshot {
 export interface IdeaDiscovery {
   id: string;
   ideaTitle: string;
+  userIdeaNotes?: string;
+  userRequestedPages?: string[];
+  strictUserIdeaMode?: boolean;
   targetUsersHint?: string;
   market: MarketConfig;
   rate: RateConfig;
