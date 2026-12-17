@@ -306,7 +306,7 @@ export default function IdeaDiscoveryStudio({
     }
   }
 
-  async function handleDownload(format: "zip" | "md" | "json") {
+  async function handleDownload(format: "zip" | "pdf" | "md" | "json") {
     if (!active) return;
     setBusy(`EXPORT_${format}`);
     try {
@@ -324,6 +324,8 @@ export default function IdeaDiscoveryStudio({
       a.download =
         format === "zip"
           ? `${slug}-starter-kit.zip`
+          : format === "pdf"
+          ? `${slug}-pelan-projek.pdf`
           : format === "md"
           ? `${slug}-PLAN.md`
           : `${slug}-plan.json`;
@@ -692,9 +694,89 @@ export default function IdeaDiscoveryStudio({
         </div>
       )}
 
-      {/* STEP 2: MASALAH (TINGGI / SEDERHANA / RENDAH) + KOS + PLATFORM */}
+      {/* STEP 2: GABUNGAN IDEA + MASALAH (TINGGI / SEDERHANA / RENDAH) + KOS + PLATFORM */}
       {step === 2 && active && (
         <div className="space-y-5">
+          {/* United Concept: Owner's Idea + AI Expansion Ideas */}
+          <div className="rounded-2xl bg-gradient-to-br from-indigo-950/60 via-[#0f172a] to-emerald-950/30 border border-indigo-500/35 p-4 sm:p-5 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-indigo-300 bg-indigo-500/15 border border-indigo-500/30 px-2.5 py-0.5 rounded-full">
+                  <Sparkles className="w-3.5 h-3.5" />
+                  Idea Anda + Cadangan Perkembangan Sudut AI (Bersatu Lebih Detail)
+                </div>
+                <p className="text-xs text-slate-300 mt-1">
+                  <strong>Idea Asal Anda:</strong> {active.userIdeaNotes || active.ideaTitle}
+                </p>
+              </div>
+              <span className="text-[11px] text-emerald-300 font-semibold shrink-0">
+                {safeArr<{ selected?: boolean }>(active.aiEnhancements).filter((e) => e.selected).length} idea AI disatukan
+              </span>
+            </div>
+
+            {safeArr<{
+              id: string;
+              title: string;
+              category: string;
+              detail: string;
+              howItUnitesWithUserIdea: string;
+              selected: boolean;
+            }>(active.aiEnhancements).length > 0 && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {safeArr<{
+                  id: string;
+                  title: string;
+                  category: string;
+                  detail: string;
+                  howItUnitesWithUserIdea: string;
+                  selected: boolean;
+                }>(active.aiEnhancements).map((enh) => (
+                  <div
+                    key={enh.id}
+                    className={`p-3.5 rounded-xl border space-y-1.5 transition ${
+                      enh.selected
+                        ? "bg-slate-900/90 border-emerald-500/40"
+                        : "bg-slate-950/50 border-slate-800 opacity-60"
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <label className="flex items-start gap-2 cursor-pointer text-xs font-bold text-white">
+                        <input
+                          type="checkbox"
+                          checked={enh.selected}
+                          onChange={() => {
+                            const next = (active.aiEnhancements || []).map((x) =>
+                              x.id === enh.id ? { ...x, selected: !x.selected } : x
+                            );
+                            patchActive({ aiEnhancements: next });
+                          }}
+                          className="mt-0.5 accent-emerald-500"
+                        />
+                        <span>{safeText(enh.title)}</span>
+                      </label>
+                      <span className="text-[10px] px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 shrink-0">
+                        {safeText(enh.category)}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-300">{safeText(enh.detail)}</p>
+                    <div className="flex items-center justify-between gap-2 pt-1">
+                      <span className="text-[10px] text-emerald-300/90">
+                        ✦ {safeText(enh.howItUnitesWithUserIdea)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setChatContext(`Cadangan AI: ${enh.title}`)}
+                        className="text-[10px] text-indigo-300 hover:underline cursor-pointer shrink-0"
+                      >
+                        💬 Tanya AI
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
           {/* 3-Column Severity Board */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
             {(
@@ -1222,7 +1304,16 @@ export default function IdeaDiscoveryStudio({
                     className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white cursor-pointer"
                   >
                     <FolderArchive className="w-4 h-4" />
-                    Muat Turun Starter Kit (.ZIP)
+                    {busy === "EXPORT_zip" ? "Menjana ZIP..." : "Muat Turun (.ZIP)"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy !== null}
+                    onClick={() => handleDownload("pdf")}
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-bold text-white cursor-pointer"
+                  >
+                    <Download className="w-4 h-4" />
+                    {busy === "EXPORT_pdf" ? "Menjana PDF..." : "Muat Turun (.PDF)"}
                   </button>
                   <button
                     type="button"

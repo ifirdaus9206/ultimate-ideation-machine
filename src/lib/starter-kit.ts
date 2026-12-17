@@ -84,11 +84,23 @@ ${an?.executiveSummary || ""}
 `;
 
   // 3. PLAN.md
+  const selectedEnhancements = asArr<NonNullable<IdeaDiscovery["aiEnhancements"]>[number]>(
+    discovery.aiEnhancements
+  ).filter((e) => e.selected);
+
   files["PLAN.md"] = `# Master Project Plan — ${discovery.ideaTitle}
 
-## 1. Executive Summary
+## 1. Executive Summary & United Concept (Owner Idea + AI Expansion)
+- **Owner's Core Idea:** ${discovery.userIdeaNotes || discovery.ideaTitle}
 ${an?.executiveSummary || "N/A"}
 
+${
+  selectedEnhancements.length > 0
+    ? `### AI Enhancements United Into This Plan\n${selectedEnhancements
+        .map((e) => `- **[${e.category}] ${e.title}:** ${e.detail} *(How it unites: ${e.howItUnitesWithUserIdea})*`)
+        .join("\n")}\n`
+    : ""
+}
 ## 2. Target Platform & Tech Stack
 - **Selected Platform:** ${platform}
 - **Upgrade Path:** ${discovery.platformFit.upgradePath}

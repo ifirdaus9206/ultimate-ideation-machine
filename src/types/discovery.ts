@@ -225,12 +225,22 @@ export interface PlanVersionSnapshot {
   blueprint?: ProjectBlueprint;
 }
 
+export interface AiEnhancementIdea {
+  id: string;
+  title: string;
+  category: "PENYELESAIAN_MASALAH" | "UX" | "AUTOMASI" | "PENGEWANGAN" | "PERKEMBANGAN";
+  detail: string;
+  howItUnitesWithUserIdea: string;
+  selected: boolean;
+}
+
 export interface IdeaDiscovery {
   id: string;
   ideaTitle: string;
   userIdeaNotes?: string;
   userRequestedPages?: string[];
   strictUserIdeaMode?: boolean;
+  aiEnhancements?: AiEnhancementIdea[];
   targetUsersHint?: string;
   market: MarketConfig;
   rate: RateConfig;

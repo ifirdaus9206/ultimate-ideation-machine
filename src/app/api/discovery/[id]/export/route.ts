@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
+import type { AntiSlopPresetId } from "@/lib/anti-slop-design";
 import { getDiscovery } from "@/lib/discovery-store";
+import { generateProjectPlanPdf } from "@/lib/pdf-export";
 import {
   generateSingleMarkdownExport,
   generateStarterKitZip,
 } from "@/lib/starter-kit";
-import type { AntiSlopPresetId } from "@/lib/anti-slop-design";
 import type { IdeaDiscovery } from "@/types/discovery";
 
 async function buildExportResponse(
@@ -13,6 +14,16 @@ async function buildExportResponse(
   designPresetId?: AntiSlopPresetId
 ) {
   const slug = discovery.blueprint?.projectSlug || "project-starter-kit";
+
+  if (format === "pdf") {
+    const pdfBytes = await generateProjectPlanPdf(discovery, designPresetId);
+    return new NextResponse(new Uint8Array(pdfBytes), {
+      headers: {
+        "Content-Type": "application/pdf",
+        "Content-Disposition": `attachment; filename="${slug}-pelan-projek.pdf"`,
+      },
+    });
+  }
 
   if (format === "json") {
     return new NextResponse(JSON.stringify(discovery, null, 2), {

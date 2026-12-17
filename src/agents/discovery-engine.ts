@@ -7,6 +7,7 @@ import {
   normalizeProblem,
 } from "@/lib/discovery-scoring";
 import type {
+  AiEnhancementIdea,
   ChatProposedChange,
   DiscoveredProblem,
   IdeaDiscovery,
@@ -65,15 +66,24 @@ export async function runDiscoveryAgent(input: {
       evidenceHint: string;
       confidence: "TINGGI" | "SEDERHANA" | "ANDAIAN";
     }[];
+    aiEnhancements?: {
+      title: string;
+      category: "PENYELESAIAN_MASALAH" | "UX" | "AUTOMASI" | "PENGEWANGAN" | "PERKEMBANGAN";
+      detail: string;
+      howItUnitesWithUserIdea: string;
+    }[];
   }>(
-    `Anda ialah Pakar Penemuan Produk. PATUHI IDEA PENGGUNA SECARA KETAT — JANGAN reka idea produk lain.
-Tajuk Idea Pengguna: "${ideaTitle}".
-Cadangan / Penerangan Idea Pengguna Sendiri: "${userIdeaNotes || "Gunakan tajuk idea pengguna secara tepat"}".
-Halaman / Fungsi Diminta Pengguna: ${JSON.stringify(userRequestedPages || [])}.
-Pasaran: ${market.region} (${market.currency}). Sasaran pengguna: ${targetUsersHint || "Teka sasaran paling tepat bagi idea pengguna ini"}.
-Hasilkan tepat 7 masalah sebenar yang BERKAITAN LANGSUNG dengan cadangan idea pengguna ini (sekurang-kurangnya 2 tahap TINGGI >=70, 3 tahap SEDERHANA 40-69, dan 2 tahap RENDAH <40).
-Gunakan ${langLabel}.
-Pulangkan HANYA JSON sah:
+    `Anda ialah Pakar Penemuan & Pembangunan Produk.
+Idea Asal Pengguna (TERAS UTAMA): "${ideaTitle}".
+Penerangan Idea Pengguna: "${userIdeaNotes || "Gunakan tajuk idea pengguna sebagai teras"}".
+Halaman Diminta Pengguna: ${JSON.stringify(userRequestedPages || [])}.
+Pasaran: ${market.region} (${market.currency}). Sasaran pengguna: ${targetUsersHint || "Teka sasaran paling tepat"}.
+
+Tugas anda ada DUA bahagian yang saling melengkapi:
+1. Hasilkan 7 masalah sebenar berkaitan idea pengguna ini (2 TINGGI >=70, 3 SEDERHANA 40-69, 2 RENDAH <40).
+2. Hasilkan 4 "aiEnhancements" — iaitu cadangan perkembangan & penambahbaikan terperinci DARI SUDUT AI yang boleh BERSATU dengan idea pengguna supaya projek lebih lengkap, mantap, dan boleh dikembangkan jangka panjang (tanpa membuang idea asal pengguna).
+
+Gunakan ${langLabel}. Pulangkan HANYA JSON sah:
 {
   "problems": [
     {
@@ -84,6 +94,14 @@ Pulangkan HANYA JSON sah:
       "factors": { "impact": 0-100, "frequency": 0-100, "reach": 0-100, "noAlternative": 0-100 },
       "evidenceHint": string,
       "confidence": "TINGGI"|"SEDERHANA"|"ANDAIAN"
+    }
+  ],
+  "aiEnhancements": [
+    {
+      "title": string,
+      "category": "PENYELESAIAN_MASALAH"|"UX"|"AUTOMASI"|"PENGEWANGAN"|"PERKEMBANGAN",
+      "detail": string,
+      "howItUnitesWithUserIdea": string
     }
   ]
 }`
@@ -210,12 +228,57 @@ Pulangkan HANYA JSON sah:
         : ("NEXTJS" as const),
   };
 
+  const aiEnhancements: AiEnhancementIdea[] = aiProblems?.aiEnhancements?.length
+    ? aiProblems.aiEnhancements.map((e) => ({
+        id: did("enh"),
+        title: e.title,
+        category: e.category || "PERKEMBANGAN",
+        detail: e.detail,
+        howItUnitesWithUserIdea: e.howItUnitesWithUserIdea,
+        selected: true,
+      }))
+    : [
+        {
+          id: did("enh"),
+          title: `Automasi Peringatan & Status Masa Nyata untuk ${ideaTitle}`,
+          category: "AUTOMASI",
+          detail: "Menghantar kemas kini status automatik (WhatsApp/E-mel) apabila rekod atau tempahan berubah status.",
+          howItUnitesWithUserIdea: "Menguatkan aliran teras idea anda supaya pelanggan tidak perlu bertanya berulang kali.",
+          selected: true,
+        },
+        {
+          id: did("enh"),
+          title: "Papan Pemuka Analitik & Amaran Awal Pemilik",
+          category: "PENYELESAIAN_MASALAH",
+          detail: "Ringkasan KPI harian, kadar siap, dan amaran automatik jika terdapat kelewatan operasi.",
+          howItUnitesWithUserIdea: "Memberi pemilik data konkrit daripada setiap transaksi yang dijalankan dalam sistem anda.",
+          selected: true,
+        },
+        {
+          id: did("enh"),
+          title: "Onboarding 1-Klik & Templat Contoh Sedia Guna",
+          category: "UX",
+          detail: "Pengguna baharu terus nampak cara sistem berfungsi dalam < 2 minit tanpa skrin kosong.",
+          howItUnitesWithUserIdea: "Memastikan pengguna benar-benar kekal menggunakan idea anda selepas pendaftaran pertama.",
+          selected: true,
+        },
+        {
+          id: did("enh"),
+          title: "Pelan Naik Taraf Berperingkat (PKS → Berbilang Cawangan)",
+          category: "PERKEMBANGAN",
+          detail: "Seni bina siap sokong berbilang staf/cawangan dan pelan langganan Pro untuk pertumbuhan jangka panjang.",
+          howItUnitesWithUserIdea: "Membolehkan projek anda berkembang daripada MVP kecil kepada platform berpendapatan berulang.",
+          selected: false,
+        },
+      ];
+
   return {
     id: did("disc"),
     ideaTitle,
     userIdeaNotes,
     userRequestedPages,
     strictUserIdeaMode: true,
+    aiEnhancements,
     targetUsersHint,
     market,
     rate,
@@ -264,10 +327,14 @@ export async function runTailoredAnalysisAgent(
     maxBudget > 0 &&
     recalculatedCosts.totalBuildExpected > maxBudget;
 
+  const selectedEnhancements = (discovery.aiEnhancements || []).filter((e) => e.selected);
+
   const aiResult = await callGeminiJson<
     Omit<TailoredAnalysis, "finalCostSummary" | "finalPlatform">
   >(
-    `Anda ialah Arkitek Produk & Perniagaan. Jana Analisis Tersuai untuk projek "${discovery.ideaTitle}".
+    `Anda ialah Arkitek Produk & Perniagaan. Jana Analisis Tersuai yang MENYATUKAN idea asal pengguna + cadangan perkembangan AI terpilih untuk projek "${discovery.ideaTitle}".
+Idea Asal Pengguna: "${discovery.userIdeaNotes || discovery.ideaTitle}".
+Cadangan Perkembangan AI Yang Dipilih Pengguna Untuk Disatukan: ${JSON.stringify(selectedEnhancements.map((e) => ({ title: e.title, detail: e.detail })))}
 Pasaran: ${discovery.market.region} (${discovery.market.currency}).
 Platform muktamad: ${activePlatform}. Timbunan dipilih: ${discovery.customization.stackTemplate}.
 Tempoh: ${discovery.customization.timelineWeeks} minggu. Bajet maksimum: ${maxBudget ?? "Tiada had ditetapkan"}.

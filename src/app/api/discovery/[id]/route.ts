@@ -34,6 +34,10 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
     discovery.problems = body.problems;
   }
 
+  if (Array.isArray(body.aiEnhancements)) {
+    discovery.aiEnhancements = body.aiEnhancements;
+  }
+
   if (body.blueprint) {
     discovery.blueprint = { ...discovery.blueprint, ...body.blueprint };
   }
