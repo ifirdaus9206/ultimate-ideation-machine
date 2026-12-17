@@ -57,7 +57,8 @@ function safeArr<T>(v: unknown): T[] {
 interface Props {
   onConvertedToProject: (
     project: UimProject,
-    targetZone?: "PLAN" | "EXECUTE" | "STORYBOARD" | "REPORT"
+    targetZone?: "PLAN" | "EXECUTE" | "STORYBOARD" | "REPORT",
+    autoRun?: boolean
   ) => void;
   externalSeedTitle?: string | null;
   onConsumeExternalSeed?: () => void;
@@ -341,20 +342,21 @@ export default function IdeaDiscoveryStudio({
   }
 
   async function handleConvertToProject(
-    targetZone: "PLAN" | "EXECUTE" | "STORYBOARD" | "REPORT" = "PLAN"
+    targetZone: "PLAN" | "EXECUTE" | "STORYBOARD" | "REPORT" = "PLAN",
+    autoRun = false
   ) {
     if (!active) return;
-    setBusy("CONVERT");
+    setBusy(autoRun ? "AUTO_CONVERT" : "CONVERT");
     try {
       const res = await fetch(`/api/discovery/${active.id}/convert`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ discovery: active }),
+        body: JSON.stringify({ discovery: active, autoRun }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Gagal menukar ke projek");
       persistLocal(data.discovery);
-      onConvertedToProject(data.project, targetZone);
+      onConvertedToProject(data.project, targetZone, autoRun);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Ralat menukar ke projek");
     } finally {
@@ -1325,21 +1327,36 @@ export default function IdeaDiscoveryStudio({
                   </button>
                   <button
                     type="button"
-                    onClick={() => handleConvertToProject("PLAN")}
+                    onClick={() => handleConvertToProject("EXECUTE", true)}
                     disabled={busy !== null}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 via-violet-600 to-fuchsia-600 hover:from-indigo-500 hover:to-fuchsia-500 text-xs font-bold text-white shadow-lg shadow-indigo-950/60 cursor-pointer"
                   >
-                    <Rocket className="w-3.5 h-3.5" />
-                    Hantar Ke Studio (Susun Pelan)
+                    {busy === "AUTO_CONVERT" ? (
+                      <RefreshCw className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <Sparkles className="w-4 h-4" />
+                    )}
+                    {busy === "AUTO_CONVERT"
+                      ? "Menghantar & Memulakan Auto AI..."
+                      : "⚡ Auto AI Bina & Jalankan Semua Ke Studio Projek"}
                   </button>
                   <button
                     type="button"
-                    onClick={() => handleConvertToProject("STORYBOARD")}
+                    onClick={() => handleConvertToProject("PLAN", false)}
+                    disabled={busy !== null}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 cursor-pointer"
+                  >
+                    <Rocket className="w-3.5 h-3.5" />
+                    Susun Pelan Dulu
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleConvertToProject("STORYBOARD", false)}
                     disabled={busy !== null}
                     className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-500 text-xs font-semibold text-white cursor-pointer"
                   >
                     <Layers className="w-3.5 h-3.5" />
-                    Hantar Ke Skrin Visual
+                    Skrin Visual
                   </button>
                 </div>
               </div>

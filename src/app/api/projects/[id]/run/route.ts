@@ -6,12 +6,12 @@ import { PIPELINE_STAGES, type PipelineStage } from "@/types/uim";
 export async function POST(req: Request, context: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await context.params;
-    const project = await getProject(id);
+    const body = await req.json();
+    const project = (await getProject(id)) || body.project;
     if (!project) {
       return NextResponse.json({ error: "Projek tidak ditemui" }, { status: 404 });
     }
 
-    const body = await req.json();
     const stage = body.stage as PipelineStage;
     if (!PIPELINE_STAGES.includes(stage)) {
       return NextResponse.json({ error: "Tahap saluran paip tidak sah" }, { status: 400 });

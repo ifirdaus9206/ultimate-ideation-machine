@@ -208,11 +208,14 @@ export default function UimWorkspace({ initialProjects, aiMode }: Props) {
     setActiveZone("EXECUTE");
   }
 
-  async function runSingleStage(projectId: string, stage: PipelineStage): Promise<UimProject> {
-    const res = await fetch(`/api/projects/${projectId}/run`, {
+  async function runSingleStage(
+    projectObj: UimProject,
+    stage: PipelineStage
+  ): Promise<UimProject> {
+    const res = await fetch(`/api/projects/${projectObj.id}/run`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ stage }),
+      body: JSON.stringify({ stage, project: projectObj }),
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || "Gagal menjalankan ejen");
@@ -225,7 +228,7 @@ export default function UimWorkspace({ initialProjects, aiMode }: Props) {
     setErrorMsg(null);
     setLoadingStage(stage);
     try {
-      await runSingleStage(activeProject.id, stage);
+      await runSingleStage(activeProject, stage);
       setActiveStage(stage);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Ralat menjalankan ejen");
@@ -234,12 +237,16 @@ export default function UimWorkspace({ initialProjects, aiMode }: Props) {
     }
   }
 
-  async function handleAutoRunSequence() {
-    if (!activeProject || autoRunning) return;
+  async function handleAutoRunSequence(
+    overrideProject?: UimProject,
+    ignoreGates = false
+  ) {
+    const targetProject = overrideProject || activeProject;
+    if (!targetProject || autoRunning) return;
     setErrorMsg(null);
     setAutoRunning(true);
     try {
-      let current = activeProject;
+      let current = targetProject;
       const plan = current.workflowPlan ?? createDefaultWorkflowPlan();
       for (const step of plan.steps) {
         if (!step.enabled) continue;
@@ -247,15 +254,16 @@ export default function UimWorkspace({ initialProjects, aiMode }: Props) {
 
         setActiveStage(step.stage);
         setLoadingStage(step.stage);
-        current = await runSingleStage(current.id, step.stage);
+        current = await runSingleStage(current, step.stage);
         setLoadingStage(null);
 
-        const pendingGate = current.approvalGates.find(
-          (g) => g.stage === step.stage && g.decision === "PENDING"
-        );
-        if (step.requireApproval || pendingGate) {
-          // Stop cleanly at Human Approval Gate
-          break;
+        if (!ignoreGates) {
+          const pendingGate = current.approvalGates.find(
+            (g) => g.stage === step.stage && g.decision === "PENDING"
+          );
+          if (step.requireApproval || pendingGate) {
+            break;
+          }
         }
       }
     } catch (err) {
@@ -537,12 +545,15 @@ export default function UimWorkspace({ initialProjects, aiMode }: Props) {
               externalSeedTitle={discoverySeedTitle}
               onConsumeExternalSeed={() => setDiscoverySeedTitle(null)}
               onActiveDiscoveryChange={(d) => setActiveDiscoveryTitle(d?.ideaTitle)}
-              onConvertedToProject={(proj, targetZone) => {
+              onConvertedToProject={(proj, targetZone, autoRun) => {
                 updateProjectInState(proj);
                 setActiveProjectId(proj.id);
                 setActiveZone(targetZone || "PLAN");
                 setShowNewModal(false);
                 setViewMode("WORKSPACE");
+                if (autoRun) {
+                  handleAutoRunSequence(proj, true);
+                }
               }}
             />
           ) : showNewModal || !activeProject ? (
@@ -774,12 +785,20 @@ export default function UimWorkspace({ initialProjects, aiMode }: Props) {
                       </div>
                       <div className="flex flex-wrap gap-2">
                         <button
-                          onClick={handleAutoRunSequence}
+                          onClick={() => handleAutoRunSequence(undefined, true)}
+                          disabled={loadingStage !== null || autoRunning}
+                          className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 hover:from-violet-500 hover:to-fuchsia-500 disabled:opacity-50 text-xs font-bold text-white cursor-pointer"
+                        >
+                          {autoRunning ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+                          {autoRunning ? "Auto AI Sedang Membina..." : "⚡ Auto Penuh Semua Lapisan"}
+                        </button>
+                        <button
+                          onClick={() => handleAutoRunSequence(undefined, false)}
                           disabled={loadingStage !== null || autoRunning}
                           className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-50 text-xs font-semibold text-white cursor-pointer"
                         >
-                          {autoRunning ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <FastForward className="w-3.5 h-3.5" />}
-                          {autoRunning ? "Ejen Sedang Bekerja..." : "Jalankan Ikut Susunan"}
+                          <FastForward className="w-3.5 h-3.5" />
+                          Jalankan (Berhenti Di Kelulusan)
                         </button>
                         <button
                           onClick={() => handleRunStage(activeStage)}
