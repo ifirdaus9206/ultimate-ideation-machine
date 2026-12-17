@@ -2,10 +2,12 @@
 
 import React, { useState } from "react";
 import {
+  BookmarkPlus,
   Check,
   History,
   MessageSquare,
   RefreshCw,
+  Rocket,
   RotateCcw,
   Send,
   Sparkles,
@@ -19,8 +21,11 @@ interface Props {
   onClearContext: () => void;
   onSendMessage: (message: string, contextTag?: string) => Promise<void>;
   onHandleChange: (changeId: string, action: "APPLY_CHANGE" | "IGNORE_CHANGE") => Promise<void>;
+  onAddNoteToPlan: (messageId: string) => Promise<void>;
+  onProceedToStudioFull: () => Promise<void>;
   onRestoreVersion: (version: number) => Promise<void>;
   sending: boolean;
+  proceeding?: boolean;
 }
 
 export default function DiscoveryChatPanel({
@@ -29,11 +34,17 @@ export default function DiscoveryChatPanel({
   onClearContext,
   onSendMessage,
   onHandleChange,
+  onAddNoteToPlan,
+  onProceedToStudioFull,
   onRestoreVersion,
   sending,
+  proceeding,
 }: Props) {
   const [input, setInput] = useState("");
   const [showVersions, setShowVersions] = useState(false);
+  const addedMessageIds = new Set(
+    (discovery.chatPlanNotes || []).map((n) => n.messageId)
+  );
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -143,6 +154,28 @@ export default function DiscoveryChatPanel({
                 {msg.content}
               </div>
 
+              {/* Action bar on EVERY AI explanation reply */}
+              {msg.role === "assistant" && (
+                <div className="flex flex-wrap items-center gap-2">
+                  {addedMessageIds.has(msg.id) ? (
+                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 px-2.5 py-1 rounded-lg">
+                      <Check className="w-3.5 h-3.5" />
+                      Ditambah Ke Pelan Projek
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={sending}
+                      onClick={() => onAddNoteToPlan(msg.id)}
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/40 text-emerald-200 cursor-pointer transition"
+                    >
+                      <BookmarkPlus className="w-3.5 h-3.5" />
+                      + Tambah Penjelasan Ini Ke Pelan Projek
+                    </button>
+                  )}
+                </div>
+              )}
+
               {/* Proposed Change Card (Controlled Loop) */}
               {msg.proposedChange && (
                 <div className="max-w-[92%] p-3 rounded-xl bg-amber-500/10 border border-amber-500/40 space-y-2 text-xs">
@@ -182,8 +215,8 @@ export default function DiscoveryChatPanel({
         )}
       </div>
 
-      {/* Input Bar */}
-      <form onSubmit={handleSubmit} className="p-3 border-t border-slate-800 bg-slate-950/60 space-y-2">
+      {/* Input Bar + Direct Handoff to Studio Projek (Zon 1-4 Full Setup) */}
+      <form onSubmit={handleSubmit} className="p-3 border-t border-slate-800 bg-slate-950/60 space-y-2.5">
         {contextTag && (
           <div className="inline-flex items-center gap-1.5 text-[11px] px-2.5 py-0.5 rounded-full bg-indigo-500/20 border border-indigo-500/40 text-indigo-200">
             <span>Bertanya tentang: {contextTag}</span>
@@ -196,7 +229,7 @@ export default function DiscoveryChatPanel({
           <input
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="Tanya AI lebih terperinci atau cadangkan perubahan..."
+            placeholder="Tanya AI penjelasan terperinci (cth: masalah skor 70+, kos, atau arah cadangan)..."
             className="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-indigo-500"
           />
           <button
@@ -206,6 +239,29 @@ export default function DiscoveryChatPanel({
           >
             {sending ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
             Hantar
+          </button>
+        </div>
+
+        <div className="pt-2 border-t border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="text-[11px] text-slate-400">
+            Nota penjelasan AI dalam pelan:{" "}
+            <strong className="text-emerald-300">{(discovery.chatPlanNotes || []).length} nota</strong>{" "}
+            (disertakan dalam ZIP, PDF &amp; Studio Projek)
+          </div>
+          <button
+            type="button"
+            disabled={proceeding || sending}
+            onClick={onProceedToStudioFull}
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-indigo-600 via-violet-600 to-fuchsia-600 hover:from-indigo-500 hover:to-fuchsia-500 disabled:opacity-50 text-xs font-bold text-white cursor-pointer shrink-0"
+          >
+            {proceeding ? (
+              <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Rocket className="w-3.5 h-3.5" />
+            )}
+            {proceeding
+              ? "Menyediakan Setup Penuh..."
+              : "Teruskan Ke Studio Projek (Zon 1–4 Setup Penuh)"}
           </button>
         </div>
       </form>

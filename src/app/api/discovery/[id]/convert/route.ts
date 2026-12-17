@@ -16,6 +16,7 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
     const now = new Date().toISOString();
     const selectedProblems = discovery.problems.filter((p) => p.selected);
     const selectedEnh = (discovery.aiEnhancements || []).filter((e) => e.selected);
+    const chatNotes = discovery.chatPlanNotes || [];
     const activePlatform =
       discovery.customization.platformOverride || discovery.platformFit.recommended;
     const autoRun = Boolean(body.autoRun);
@@ -30,6 +31,9 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
       discovery.userIdeaNotes ? `Idea Pengguna: ${discovery.userIdeaNotes}` : "",
       selectedEnh.length
         ? `Perkembangan AI Disatukan: ${selectedEnh.map((e) => e.title).join(", ")}`
+        : "",
+      chatNotes.length
+        ? `Penjelasan & Arah AI Ditambah: ${chatNotes.map((n) => `[${n.topic}] ${n.explanation.slice(0, 140)}`).join(" ; ")}`
         : "",
       selectedProblems.length
         ? `Masalah Fokus: ${selectedProblems.map((p) => p.title).join("; ")}`

@@ -12,6 +12,36 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
     const discovery: IdeaDiscovery | undefined = (await getDiscovery(id)) || body.discovery;
     if (!discovery) return NextResponse.json({ error: "Sesi tidak ditemui" }, { status: 404 });
 
+    // Add an AI explanation message directly into the Project Plan
+    if (body.action === "ADD_NOTE_TO_PLAN" && typeof body.messageId === "string") {
+      const msg = discovery.chatHistory.find((m) => m.id === body.messageId && m.role === "assistant");
+      if (msg) {
+        const notes = discovery.chatPlanNotes || [];
+        const already = notes.some((n) => n.messageId === msg.id);
+        if (!already) {
+          notes.push({
+            id: `note-${crypto.randomUUID().slice(0, 6)}`,
+            messageId: msg.id,
+            topic: msg.contextTag || "Penjelasan & Arah AI",
+            explanation: msg.content,
+            addedAt: new Date().toISOString(),
+          });
+          discovery.chatPlanNotes = notes;
+          const nextVer = (discovery.versions[discovery.versions.length - 1]?.version ?? 0) + 1;
+          discovery.versions.push({
+            version: nextVer,
+            label: `v${nextVer} — Tambah Penjelasan AI (${(msg.contextTag || "Pelan").slice(0, 28)})`,
+            createdAt: new Date().toISOString(),
+            customization: JSON.parse(JSON.stringify(discovery.customization)),
+            analysis: discovery.analysis ? JSON.parse(JSON.stringify(discovery.analysis)) : undefined,
+            blueprint: discovery.blueprint ? JSON.parse(JSON.stringify(discovery.blueprint)) : undefined,
+          });
+        }
+      }
+      const saved = await saveDiscovery(discovery);
+      return NextResponse.json({ discovery: saved });
+    }
+
     // Apply or Ignore a proposed change from an assistant message
     if (body.action === "APPLY_CHANGE" || body.action === "IGNORE_CHANGE") {
       const msg = discovery.chatHistory.find((m) => m.proposedChange?.id === body.changeId);

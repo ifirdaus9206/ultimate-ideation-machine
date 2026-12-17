@@ -307,6 +307,22 @@ export default function IdeaDiscoveryStudio({
     }
   }
 
+  async function handleAddChatNoteToPlan(messageId: string) {
+    if (!active) return;
+    setBusy("CHAT");
+    try {
+      const res = await fetch(`/api/discovery/${active.id}/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "ADD_NOTE_TO_PLAN", messageId, discovery: active }),
+      });
+      const data = await res.json();
+      if (res.ok && data.discovery) persistLocal(data.discovery);
+    } finally {
+      setBusy(null);
+    }
+  }
+
   async function handleDownload(format: "zip" | "pdf" | "md" | "json") {
     if (!active) return;
     setBusy(`EXPORT_${format}`);
@@ -1481,8 +1497,11 @@ export default function IdeaDiscoveryStudio({
           onClearContext={() => setChatContext(null)}
           onSendMessage={handleSendChat}
           onHandleChange={handleChatChange}
+          onAddNoteToPlan={handleAddChatNoteToPlan}
+          onProceedToStudioFull={() => handleConvertToProject("EXECUTE", true)}
           onRestoreVersion={(v) => patchActive({ restoreVersion: v })}
           sending={busy === "CHAT"}
+          proceeding={busy === "AUTO_CONVERT"}
         />
       )}
     </div>

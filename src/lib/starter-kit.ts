@@ -87,6 +87,9 @@ ${an?.executiveSummary || ""}
   const selectedEnhancements = asArr<NonNullable<IdeaDiscovery["aiEnhancements"]>[number]>(
     discovery.aiEnhancements
   ).filter((e) => e.selected);
+  const chatNotes = asArr<NonNullable<IdeaDiscovery["chatPlanNotes"]>[number]>(
+    discovery.chatPlanNotes
+  );
 
   files["PLAN.md"] = `# Master Project Plan — ${discovery.ideaTitle}
 
@@ -98,6 +101,13 @@ ${
   selectedEnhancements.length > 0
     ? `### AI Enhancements United Into This Plan\n${selectedEnhancements
         .map((e) => `- **[${e.category}] ${e.title}:** ${e.detail} *(How it unites: ${e.howItUnitesWithUserIdea})*`)
+        .join("\n")}\n`
+    : ""
+}
+${
+  chatNotes.length > 0
+    ? `### Additional Clarifications & Directions Added to Plan\n${chatNotes
+        .map((n) => `- **[${n.topic}]:** ${n.explanation}`)
         .join("\n")}\n`
     : ""
 }

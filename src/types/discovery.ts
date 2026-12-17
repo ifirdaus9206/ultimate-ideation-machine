@@ -234,6 +234,14 @@ export interface AiEnhancementIdea {
   selected: boolean;
 }
 
+export interface ChatPlanNote {
+  id: string;
+  messageId: string;
+  topic: string;
+  explanation: string;
+  addedAt: string;
+}
+
 export interface IdeaDiscovery {
   id: string;
   ideaTitle: string;
@@ -241,6 +249,7 @@ export interface IdeaDiscovery {
   userRequestedPages?: string[];
   strictUserIdeaMode?: boolean;
   aiEnhancements?: AiEnhancementIdea[];
+  chatPlanNotes?: ChatPlanNote[];
   targetUsersHint?: string;
   market: MarketConfig;
   rate: RateConfig;

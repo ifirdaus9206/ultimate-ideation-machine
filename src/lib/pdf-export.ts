@@ -1,6 +1,11 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import { getPresetById, type AntiSlopPresetId } from "@/lib/anti-slop-design";
-import type { AiEnhancementIdea, IdeaDiscovery, ProjectBlueprint } from "@/types/discovery";
+import type {
+  AiEnhancementIdea,
+  ChatPlanNote,
+  IdeaDiscovery,
+  ProjectBlueprint,
+} from "@/types/discovery";
 
 function cleanPdfText(input: unknown): string {
   const raw =
@@ -174,6 +179,14 @@ export async function generateProjectPlanPdf(
     drawParagraph("Cadangan Perkembangan Dari Sudut AI Yang Disatukan:", { bold: true });
     for (const enh of selectedEnh) {
       drawBullet(`[${enh.category}] ${enh.title}: ${enh.detail} (Kesatuan: ${enh.howItUnitesWithUserIdea})`);
+    }
+  }
+  const chatNotes = asArr<ChatPlanNote>(discovery.chatPlanNotes);
+  if (chatNotes.length > 0) {
+    cursorY -= 4;
+    drawParagraph("Penjelasan & Arah Tambahan Daripada Perbincangan AI:", { bold: true });
+    for (const note of chatNotes) {
+      drawBullet(`[${note.topic}] ${note.explanation}`);
     }
   }
 
